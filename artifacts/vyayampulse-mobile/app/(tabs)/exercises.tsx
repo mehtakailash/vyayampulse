@@ -131,6 +131,8 @@ function makeStyles(colors: ReturnType<typeof import("@/hooks/useColors").useCol
     pillActive: { backgroundColor: colors.primary, borderColor: colors.primary },
     pillText: { fontFamily: "Inter_600SemiBold", fontSize: 13, color: colors.mutedForeground },
     pillTextActive: { color: colors.primaryForeground },
+    listArea: { flex: 1 },
+    loadingIndicator: { marginTop: 32 },
     empty: { alignItems: "center", paddingTop: 60, gap: 12 },
     emptyText: { fontSize: 15, fontFamily: "Inter_500Medium", color: colors.mutedForeground },
     card: { backgroundColor: colors.card, borderRadius: colors.radius, borderWidth: 1, borderColor: colors.border, padding: 14, marginBottom: 8, flexDirection: "row", alignItems: "center" },
