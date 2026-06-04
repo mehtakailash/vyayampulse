@@ -141,13 +141,13 @@ def get_all_users() -> list:
 def upsert_user(user_id: str, username: str, display_name: str, profile_image: str = None) -> dict:
     conn = get_db()
     try:
-        # On first login: set all fields. On subsequent logins: preserve username so
-        # users can customise it without it being overwritten by the OIDC provider.
+        # On first login: set all fields. On re-login: only refresh the profile image
+        # so users can freely customise username and display name without the OIDC
+        # provider overwriting their edits.
         conn.execute(
             """INSERT INTO users (id, username, display_name, profile_image)
                VALUES (?, ?, ?, ?)
                ON CONFLICT(id) DO UPDATE SET
-                 display_name=excluded.display_name,
                  profile_image=excluded.profile_image""",
             (user_id, username, display_name, profile_image),
         )
