@@ -1,0 +1,2 @@
+- [Python FastAPI artifact setup](python-fastapi-artifact.md) — artifact.toml dev run must use absolute path; relative paths fail because cwd is not workspace root
+- [Orval TS2308 body schema naming](orval-ts2308-naming.md) — body schemas in OpenAPI must use entity-shaped names (NoteInput not CreateNoteBody) or TS2308 fires; fix is to remove schemas section from orval zod config

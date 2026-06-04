@@ -1,22 +1,31 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: VyayamPulse - Smart Gym Tracker API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: auth
+    description: Authentication
+  - name: exercises
+    description: Exercise library
+  - name: workouts
+    description: Workout templates
+  - name: sessions
+    description: Workout sessions
+  - name: ai
+    description: AI-powered suggestions
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +33,465 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /auth/user:
+    get:
+      operationId: getCurrentAuthUser
+      tags: [auth]
+      summary: Get current authenticated user
+      responses:
+        "200":
+          description: Current user or null
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUserResponse"
+
+  /exercises:
+    get:
+      operationId: listExercises
+      tags: [exercises]
+      summary: List all exercises, optionally filtered by category
+      parameters:
+        - name: category
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of exercises
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Exercise"
+
+  /exercises/categories:
+    get:
+      operationId: listExerciseCategories
+      tags: [exercises]
+      summary: List all exercise categories
+      responses:
+        "200":
+          description: List of categories
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ExerciseCategory"
+
+  /exercises/{id}:
+    get:
+      operationId: getExercise
+      tags: [exercises]
+      summary: Get a single exercise by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Exercise details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Exercise"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /workouts:
+    get:
+      operationId: listWorkouts
+      tags: [workouts]
+      summary: List workout templates for the current user
+      responses:
+        "200":
+          description: List of workouts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Workout"
+    post:
+      operationId: createWorkout
+      tags: [workouts]
+      summary: Create a workout template
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateWorkoutBody"
+      responses:
+        "201":
+          description: Created workout
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Workout"
+
+  /workouts/{id}:
+    get:
+      operationId: getWorkout
+      tags: [workouts]
+      summary: Get a single workout template
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Workout details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Workout"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    put:
+      operationId: updateWorkout
+      tags: [workouts]
+      summary: Update a workout template
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateWorkoutBody"
+      responses:
+        "200":
+          description: Updated workout
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Workout"
+    delete:
+      operationId: deleteWorkout
+      tags: [workouts]
+      summary: Delete a workout template
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /workouts/{id}/exercises:
+    post:
+      operationId: addExerciseToWorkout
+      tags: [workouts]
+      summary: Add an exercise to a workout template
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddExerciseToWorkoutBody"
+      responses:
+        "200":
+          description: Updated workout
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Workout"
+
+  /workouts/{id}/exercises/{exerciseId}:
+    delete:
+      operationId: removeExerciseFromWorkout
+      tags: [workouts]
+      summary: Remove an exercise from a workout template
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: exerciseId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Updated workout
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Workout"
+
+  /sessions:
+    get:
+      operationId: listSessions
+      tags: [sessions]
+      summary: List past workout sessions (auth required for history)
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of sessions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WorkoutSession"
+    post:
+      operationId: createSession
+      tags: [sessions]
+      summary: Start a new workout session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSessionBody"
+      responses:
+        "201":
+          description: Created session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkoutSession"
+
+  /sessions/{id}:
+    get:
+      operationId: getSession
+      tags: [sessions]
+      summary: Get a workout session by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Session details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkoutSession"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    put:
+      operationId: updateSession
+      tags: [sessions]
+      summary: Update a session (complete it, add notes)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateSessionBody"
+      responses:
+        "200":
+          description: Updated session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkoutSession"
+
+  /sessions/{id}/exercises:
+    post:
+      operationId: addExerciseToSession
+      tags: [sessions]
+      summary: Add an exercise to the active session
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddExerciseToSessionBody"
+      responses:
+        "200":
+          description: Updated session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkoutSession"
+
+  /sessions/{id}/exercises/{exerciseId}:
+    delete:
+      operationId: removeExerciseFromSession
+      tags: [sessions]
+      summary: Remove an exercise from the active session
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: exerciseId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Updated session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkoutSession"
+
+  /sessions/{id}/exercises/{exerciseId}/sets:
+    post:
+      operationId: logSet
+      tags: [sessions]
+      summary: Log a completed set for an exercise in a session
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: exerciseId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LogSetBody"
+      responses:
+        "200":
+          description: Updated session exercise
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkoutSession"
+
+  /sessions/{id}/exercises/{exerciseId}/rest:
+    put:
+      operationId: updateRestTime
+      tags: [sessions]
+      summary: Update rest time for an exercise in a session
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: exerciseId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateRestTimeBody"
+      responses:
+        "200":
+          description: Updated session exercise
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkoutSession"
+
+  /ai/rest-suggestion:
+    post:
+      operationId: getAiRestSuggestion
+      tags: [ai]
+      summary: Get AI-suggested rest time for the next set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AiRestSuggestionRequest"
+      responses:
+        "200":
+          description: AI rest suggestion
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiRestSuggestionResponse"
+
+  /ai/workout-suggestions:
+    post:
+      operationId: getAiWorkoutSuggestions
+      tags: [ai]
+      summary: Get AI suggestions for pre/post workout exercises
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AiWorkoutSuggestionsRequest"
+      responses:
+        "200":
+          description: AI suggestions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiWorkoutSuggestionsResponse"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +502,462 @@ components:
       required:
         - status
 
+    ErrorResponse:
+      type: object
+      properties:
+        detail:
+          type: string
+      required:
+        - detail
+
+    SuccessResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+      required:
+        - success
+
+    AuthUserResponse:
+      type: object
+      properties:
+        user:
+          nullable: true
+          oneOf:
+            - $ref: "#/components/schemas/AuthUser"
+            - type: "null"
+      required:
+        - user
+
+    AuthUser:
+      type: object
+      properties:
+        id:
+          type: string
+        username:
+          type: string
+        displayName:
+          type: string
+        profileImage:
+          type: string
+          nullable: true
+      required:
+        - id
+        - username
+        - displayName
+
+    ExerciseCategory:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        icon:
+          type: string
+        color:
+          type: string
+      required:
+        - id
+        - name
+        - icon
+        - color
+
+    Exercise:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        category:
+          type: string
+        categoryName:
+          type: string
+        muscleGroups:
+          type: array
+          items:
+            type: string
+        equipment:
+          type: string
+        description:
+          type: string
+        defaultSets:
+          type: integer
+        defaultReps:
+          type: integer
+        defaultWeightKg:
+          type: number
+          nullable: true
+        defaultRestSeconds:
+          type: integer
+        difficulty:
+          type: string
+          enum: [beginner, intermediate, advanced]
+        isCompound:
+          type: boolean
+      required:
+        - id
+        - name
+        - category
+        - categoryName
+        - muscleGroups
+        - equipment
+        - description
+        - defaultSets
+        - defaultReps
+        - defaultRestSeconds
+        - difficulty
+        - isCompound
+
+    WorkoutExercise:
+      type: object
+      properties:
+        exerciseId:
+          type: string
+        exercise:
+          $ref: "#/components/schemas/Exercise"
+        order:
+          type: integer
+        sets:
+          type: integer
+        reps:
+          type: integer
+        weightKg:
+          type: number
+          nullable: true
+        restSeconds:
+          type: integer
+        notes:
+          type: string
+          nullable: true
+      required:
+        - exerciseId
+        - exercise
+        - order
+        - sets
+        - reps
+        - restSeconds
+
+    Workout:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        exercises:
+          type: array
+          items:
+            $ref: "#/components/schemas/WorkoutExercise"
+        totalDurationMinutes:
+          type: integer
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+      required:
+        - id
+        - name
+        - exercises
+        - totalDurationMinutes
+        - createdAt
+        - updatedAt
+
+    CreateWorkoutBody:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        exerciseIds:
+          type: array
+          items:
+            type: string
+      required:
+        - name
+
+    UpdateWorkoutBody:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+
+    AddExerciseToWorkoutBody:
+      type: object
+      properties:
+        exerciseId:
+          type: string
+        sets:
+          type: integer
+        reps:
+          type: integer
+        weightKg:
+          type: number
+          nullable: true
+        restSeconds:
+          type: integer
+      required:
+        - exerciseId
+
+    SetLog:
+      type: object
+      properties:
+        setNumber:
+          type: integer
+        reps:
+          type: integer
+        weightKg:
+          type: number
+          nullable: true
+        restSeconds:
+          type: integer
+        completedAt:
+          type: string
+          nullable: true
+      required:
+        - setNumber
+        - reps
+        - restSeconds
+
+    SessionExercise:
+      type: object
+      properties:
+        exerciseId:
+          type: string
+        exercise:
+          $ref: "#/components/schemas/Exercise"
+        order:
+          type: integer
+        plannedSets:
+          type: integer
+        plannedReps:
+          type: integer
+        plannedWeightKg:
+          type: number
+          nullable: true
+        restSeconds:
+          type: integer
+        sets:
+          type: array
+          items:
+            $ref: "#/components/schemas/SetLog"
+        notes:
+          type: string
+          nullable: true
+      required:
+        - exerciseId
+        - exercise
+        - order
+        - plannedSets
+        - plannedReps
+        - restSeconds
+        - sets
+
+    WorkoutSession:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        workoutId:
+          type: string
+          nullable: true
+        exercises:
+          type: array
+          items:
+            $ref: "#/components/schemas/SessionExercise"
+        startedAt:
+          type: string
+        completedAt:
+          type: string
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+        totalDurationMinutes:
+          type: integer
+          nullable: true
+        isGuest:
+          type: boolean
+      required:
+        - id
+        - name
+        - exercises
+        - startedAt
+        - isGuest
+
+    CreateSessionBody:
+      type: object
+      properties:
+        name:
+          type: string
+        workoutId:
+          type: string
+          nullable: true
+        isGuest:
+          type: boolean
+      required:
+        - name
+
+    UpdateSessionBody:
+      type: object
+      properties:
+        completedAt:
+          type: string
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+
+    AddExerciseToSessionBody:
+      type: object
+      properties:
+        exerciseId:
+          type: string
+        plannedSets:
+          type: integer
+        plannedReps:
+          type: integer
+        plannedWeightKg:
+          type: number
+          nullable: true
+        restSeconds:
+          type: integer
+      required:
+        - exerciseId
+
+    LogSetBody:
+      type: object
+      properties:
+        setNumber:
+          type: integer
+        reps:
+          type: integer
+        weightKg:
+          type: number
+          nullable: true
+        restSeconds:
+          type: integer
+        completedAt:
+          type: string
+          nullable: true
+      required:
+        - setNumber
+        - reps
+        - restSeconds
+
+    UpdateRestTimeBody:
+      type: object
+      properties:
+        restSeconds:
+          type: integer
+      required:
+        - restSeconds
+
+    AiRestSuggestionRequest:
+      type: object
+      properties:
+        exerciseName:
+          type: string
+        exerciseCategory:
+          type: string
+        setsCompleted:
+          type: integer
+        totalSets:
+          type: integer
+        lastSetReps:
+          type: integer
+        lastSetWeightKg:
+          type: number
+          nullable: true
+        isCompound:
+          type: boolean
+        userFitnessLevel:
+          type: string
+          nullable: true
+      required:
+        - exerciseName
+        - exerciseCategory
+        - setsCompleted
+        - totalSets
+        - lastSetReps
+        - isCompound
+
+    AiRestSuggestionResponse:
+      type: object
+      properties:
+        suggestedRestSeconds:
+          type: integer
+        reason:
+          type: string
+        tip:
+          type: string
+      required:
+        - suggestedRestSeconds
+        - reason
+        - tip
+
+    AiWorkoutSuggestionsRequest:
+      type: object
+      properties:
+        mainExercises:
+          type: array
+          items:
+            type: string
+        categories:
+          type: array
+          items:
+            type: string
+        sessionGoal:
+          type: string
+          nullable: true
+      required:
+        - mainExercises
+        - categories
+
+    AiWorkoutSuggestionsResponse:
+      type: object
+      properties:
+        preWorkout:
+          type: array
+          items:
+            $ref: "#/components/schemas/AiSuggestedExercise"
+        postWorkout:
+          type: array
+          items:
+            $ref: "#/components/schemas/AiSuggestedExercise"
+        tips:
+          type: array
+          items:
+            type: string
+      required:
+        - preWorkout
+        - postWorkout
+        - tips
+
+    AiSuggestedExercise:
+      type: object
+      properties:
+        exerciseId:
+          type: string
+          nullable: true
+        name:
+          type: string
+        durationSeconds:
+          type: integer
+        reason:
+          type: string
+      required:
+        - name
+        - durationSeconds
+        - reason
