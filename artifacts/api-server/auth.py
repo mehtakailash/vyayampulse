@@ -105,6 +105,39 @@ def get_user_by_id(user_id: str) -> dict:
         conn.close()
 
 
+def has_any_admin() -> bool:
+    conn = get_db()
+    try:
+        row = conn.execute("SELECT COUNT(*) as cnt FROM users WHERE is_admin = 1").fetchone()
+        return row["cnt"] > 0
+    finally:
+        conn.close()
+
+
+def set_admin_status(user_id: str, is_admin: bool) -> dict:
+    conn = get_db()
+    try:
+        conn.execute(
+            "UPDATE users SET is_admin = ? WHERE id = ?",
+            (1 if is_admin else 0, user_id),
+        )
+        conn.commit()
+        return get_user_by_id(user_id)
+    finally:
+        conn.close()
+
+
+def get_all_users() -> list:
+    conn = get_db()
+    try:
+        rows = conn.execute(
+            "SELECT * FROM users ORDER BY is_admin DESC, created_at ASC"
+        ).fetchall()
+        return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
 def upsert_user(user_id: str, username: str, display_name: str, profile_image: str = None) -> dict:
     conn = get_db()
     try:
@@ -157,7 +190,12 @@ async def exchange_code_for_user(code: str, code_verifier: str) -> dict:
     display_name = payload.get("name") or username
     profile_image = payload.get("picture")
     
-    return upsert_user(user_id, username, display_name, profile_image)
+    user = upsert_user(user_id, username, display_name, profile_image)
+    # Bootstrap: first user to ever log in becomes admin
+    if not has_any_admin():
+        set_admin_status(user_id, True)
+        user = get_user_by_id(user_id)
+    return user
 
 
 async def build_auth_url(state: str, code_challenge: str) -> str:

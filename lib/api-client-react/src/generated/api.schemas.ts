@@ -22,10 +22,20 @@ export interface AuthUser {
   username: string;
   displayName: string;
   profileImage?: string | null;
+  isAdmin: boolean;
 }
 
 export interface AuthUserResponse {
   user: AuthUser | null;
+}
+
+export interface AdminUser {
+  id: string;
+  username: string;
+  displayName: string;
+  profileImage?: string | null;
+  isAdmin: boolean;
+  createdAt: string;
 }
 
 export interface ExerciseCategory {

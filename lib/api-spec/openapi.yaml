@@ -19,6 +19,8 @@ tags:
     description: Workout sessions
   - name: ai
     description: AI-powered suggestions
+  - name: admin
+    description: Admin user management
 
 paths:
   /healthz:
@@ -490,6 +492,69 @@ paths:
               schema:
                 $ref: "#/components/schemas/AiRestSuggestionResponse"
 
+  /admin/users:
+    get:
+      operationId: listAdminUsers
+      tags: [admin]
+      summary: List all users (admin only)
+      responses:
+        '200':
+          description: List of all users
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AdminUser'
+        '403':
+          description: Forbidden
+
+  /admin/users/{userId}/make-admin:
+    post:
+      operationId: makeUserAdmin
+      tags: [admin]
+      summary: Promote a user to admin (admin only)
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: User promoted to admin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUser'
+        '403':
+          description: Forbidden
+        '404':
+          description: User not found
+
+  /admin/users/{userId}/revoke-admin:
+    delete:
+      operationId: revokeUserAdmin
+      tags: [admin]
+      summary: Revoke admin from a user (admin only)
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Admin revoked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUser'
+        '403':
+          description: Forbidden
+        '404':
+          description: User not found
+
   /ai/workout-suggestions:
     post:
       operationId: getAiWorkoutSuggestions
@@ -558,10 +623,36 @@ components:
         profileImage:
           type: string
           nullable: true
+        isAdmin:
+          type: boolean
       required:
         - id
         - username
         - displayName
+        - isAdmin
+
+    AdminUser:
+      type: object
+      properties:
+        id:
+          type: string
+        username:
+          type: string
+        displayName:
+          type: string
+        profileImage:
+          type: string
+          nullable: true
+        isAdmin:
+          type: boolean
+        createdAt:
+          type: string
+      required:
+        - id
+        - username
+        - displayName
+        - isAdmin
+        - createdAt
 
     ExerciseCategory:
       type: object

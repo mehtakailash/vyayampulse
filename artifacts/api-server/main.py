@@ -21,6 +21,7 @@ from auth import (
     create_session, get_session, delete_session,
     get_user_by_id, create_guest_id, make_pkce,
     build_auth_url, exchange_code_for_user,
+    set_admin_status, get_all_users, has_any_admin,
 )
 from ai_service import get_rest_suggestion, get_workout_suggestions
 
@@ -183,8 +184,57 @@ async def get_auth_user(request: Request):
             "username": user["username"],
             "displayName": user["display_name"],
             "profileImage": user.get("profile_image"),
+            "isAdmin": bool(user.get("is_admin", 0)),
         }
     }
+
+
+# --- ADMIN ---
+
+def require_admin(request: Request) -> dict:
+    user = get_current_user(request)
+    if not user or not user.get("is_admin"):
+        raise HTTPException(status_code=403, detail="Admin access required")
+    return user
+
+
+def format_admin_user(u: dict) -> dict:
+    return {
+        "id": u["id"],
+        "username": u["username"],
+        "displayName": u["display_name"],
+        "profileImage": u.get("profile_image"),
+        "isAdmin": bool(u.get("is_admin", 0)),
+        "createdAt": u.get("created_at", ""),
+    }
+
+
+@app.get("/admin/users")
+async def list_admin_users(request: Request):
+    require_admin(request)
+    return [format_admin_user(u) for u in get_all_users()]
+
+
+@app.post("/admin/users/{user_id}/make-admin")
+async def make_user_admin(request: Request, user_id: str):
+    require_admin(request)
+    user = get_user_by_id(user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    updated = set_admin_status(user_id, True)
+    return format_admin_user(updated)
+
+
+@app.delete("/admin/users/{user_id}/revoke-admin")
+async def revoke_user_admin(request: Request, user_id: str):
+    current = require_admin(request)
+    if current["id"] == user_id:
+        raise HTTPException(status_code=400, detail="Cannot revoke your own admin status")
+    user = get_user_by_id(user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    updated = set_admin_status(user_id, False)
+    return format_admin_user(updated)
 
 
 @app.get("/login")

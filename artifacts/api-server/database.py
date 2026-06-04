@@ -23,6 +23,7 @@ def init_db():
                 username TEXT NOT NULL,
                 display_name TEXT NOT NULL,
                 profile_image TEXT,
+                is_admin INTEGER NOT NULL DEFAULT 0,
                 created_at TEXT NOT NULL DEFAULT (datetime('now'))
             );
 
@@ -91,6 +92,12 @@ def init_db():
             );
         """)
         conn.commit()
+        # Migration: add is_admin column to existing users tables
+        try:
+            conn.execute("ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0")
+            conn.commit()
+        except Exception:
+            pass  # Column already exists
     finally:
         conn.close()
 

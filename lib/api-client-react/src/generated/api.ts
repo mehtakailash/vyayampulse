@@ -22,6 +22,7 @@ import type {
 import type {
   AddExerciseToSessionBody,
   AddExerciseToWorkoutBody,
+  AdminUser,
   AiRestSuggestionRequest,
   AiRestSuggestionResponse,
   AiWorkoutSuggestionsRequest,
@@ -1694,6 +1695,223 @@ export const useGetAiRestSuggestion = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getGetAiRestSuggestionMutationOptions(options));
+    }
+
+export const getListAdminUsersUrl = () => {
+
+
+
+
+  return `/api/admin/users`
+}
+
+/**
+ * @summary List all users (admin only)
+ */
+export const listAdminUsers = async ( options?: RequestInit): Promise<AdminUser[]> => {
+
+  return customFetch<AdminUser[]>(getListAdminUsersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAdminUsersQueryKey = () => {
+    return [
+    `/api/admin/users`
+    ] as const;
+    }
+
+
+export const getListAdminUsersQueryOptions = <TData = Awaited<ReturnType<typeof listAdminUsers>>, TError = ErrorType<void>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAdminUsers>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAdminUsersQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAdminUsers>>> = ({ signal }) => listAdminUsers({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAdminUsers>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListAdminUsersQueryResult = NonNullable<Awaited<ReturnType<typeof listAdminUsers>>>
+export type ListAdminUsersQueryError = ErrorType<void>
+
+
+/**
+ * @summary List all users (admin only)
+ */
+
+export function useListAdminUsers<TData = Awaited<ReturnType<typeof listAdminUsers>>, TError = ErrorType<void>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAdminUsers>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListAdminUsersQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getMakeUserAdminUrl = (userId: string,) => {
+
+
+
+
+  return `/api/admin/users/${userId}/make-admin`
+}
+
+/**
+ * @summary Promote a user to admin (admin only)
+ */
+export const makeUserAdmin = async (userId: string, options?: RequestInit): Promise<AdminUser> => {
+
+  return customFetch<AdminUser>(getMakeUserAdminUrl(userId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getMakeUserAdminMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof makeUserAdmin>>, TError,{userId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof makeUserAdmin>>, TError,{userId: string}, TContext> => {
+
+const mutationKey = ['makeUserAdmin'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof makeUserAdmin>>, {userId: string}> = (props) => {
+          const {userId} = props ?? {};
+
+          return  makeUserAdmin(userId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MakeUserAdminMutationResult = NonNullable<Awaited<ReturnType<typeof makeUserAdmin>>>
+
+    export type MakeUserAdminMutationError = ErrorType<void>
+
+    /**
+ * @summary Promote a user to admin (admin only)
+ */
+export const useMakeUserAdmin = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof makeUserAdmin>>, TError,{userId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof makeUserAdmin>>,
+        TError,
+        {userId: string},
+        TContext
+      > => {
+      return useMutation(getMakeUserAdminMutationOptions(options));
+    }
+
+export const getRevokeUserAdminUrl = (userId: string,) => {
+
+
+
+
+  return `/api/admin/users/${userId}/revoke-admin`
+}
+
+/**
+ * @summary Revoke admin from a user (admin only)
+ */
+export const revokeUserAdmin = async (userId: string, options?: RequestInit): Promise<AdminUser> => {
+
+  return customFetch<AdminUser>(getRevokeUserAdminUrl(userId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getRevokeUserAdminMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeUserAdmin>>, TError,{userId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof revokeUserAdmin>>, TError,{userId: string}, TContext> => {
+
+const mutationKey = ['revokeUserAdmin'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof revokeUserAdmin>>, {userId: string}> = (props) => {
+          const {userId} = props ?? {};
+
+          return  revokeUserAdmin(userId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RevokeUserAdminMutationResult = NonNullable<Awaited<ReturnType<typeof revokeUserAdmin>>>
+
+    export type RevokeUserAdminMutationError = ErrorType<void>
+
+    /**
+ * @summary Revoke admin from a user (admin only)
+ */
+export const useRevokeUserAdmin = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeUserAdmin>>, TError,{userId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof revokeUserAdmin>>,
+        TError,
+        {userId: string},
+        TContext
+      > => {
+      return useMutation(getRevokeUserAdminMutationOptions(options));
     }
 
 export const getGetAiWorkoutSuggestionsUrl = () => {

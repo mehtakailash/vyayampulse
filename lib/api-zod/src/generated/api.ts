@@ -24,7 +24,8 @@ export const GetCurrentAuthUserResponse = zod.object({
   "id": zod.string(),
   "username": zod.string(),
   "displayName": zod.string(),
-  "profileImage": zod.string().nullish()
+  "profileImage": zod.string().nullish(),
+  "isAdmin": zod.boolean()
 }),zod.null()]).nullable()
 })
 
@@ -762,6 +763,54 @@ export const GetAiRestSuggestionResponse = zod.object({
   "suggestedRestSeconds": zod.number(),
   "reason": zod.string(),
   "tip": zod.string()
+})
+
+
+/**
+ * @summary List all users (admin only)
+ */
+export const ListAdminUsersResponseItem = zod.object({
+  "id": zod.string(),
+  "username": zod.string(),
+  "displayName": zod.string(),
+  "profileImage": zod.string().nullish(),
+  "isAdmin": zod.boolean(),
+  "createdAt": zod.string()
+})
+export const ListAdminUsersResponse = zod.array(ListAdminUsersResponseItem)
+
+
+/**
+ * @summary Promote a user to admin (admin only)
+ */
+export const MakeUserAdminParams = zod.object({
+  "userId": zod.coerce.string()
+})
+
+export const MakeUserAdminResponse = zod.object({
+  "id": zod.string(),
+  "username": zod.string(),
+  "displayName": zod.string(),
+  "profileImage": zod.string().nullish(),
+  "isAdmin": zod.boolean(),
+  "createdAt": zod.string()
+})
+
+
+/**
+ * @summary Revoke admin from a user (admin only)
+ */
+export const RevokeUserAdminParams = zod.object({
+  "userId": zod.coerce.string()
+})
+
+export const RevokeUserAdminResponse = zod.object({
+  "id": zod.string(),
+  "username": zod.string(),
+  "displayName": zod.string(),
+  "profileImage": zod.string().nullish(),
+  "isAdmin": zod.boolean(),
+  "createdAt": zod.string()
 })
 
 

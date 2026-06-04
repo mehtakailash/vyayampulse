@@ -47,6 +47,12 @@ export default function HomeScreen() {
             <Text style={s.brandText}>
               Vyayam<Text style={{ color: colors.primary }}>Pulse</Text>
             </Text>
+            {!isGuest && auth?.user?.isAdmin && (
+              <View style={s.adminBadge}>
+                <Ionicons name="shield-checkmark" size={11} color="#09090f" />
+                <Text style={s.adminBadgeText}>ADMIN</Text>
+              </View>
+            )}
             <Text style={s.subText}>
               {isGuest ? "GUEST MODE" : `WELCOME BACK, ${(auth?.user?.username ?? "").toUpperCase()}`}
             </Text>
@@ -175,6 +181,8 @@ function makeStyles(colors: ReturnType<typeof import("@/hooks/useColors").useCol
     emptyCard: { backgroundColor: colors.card, borderRadius: colors.radius, borderWidth: 1, borderColor: colors.border, borderStyle: "dashed", padding: 32, alignItems: "center", gap: 8 },
     emptyText: { fontSize: 15, fontFamily: "Inter_600SemiBold", color: colors.mutedForeground },
     emptySubText: { fontSize: 13, fontFamily: "Inter_400Regular", color: colors.muted, textAlign: "center" },
+    adminBadge: { flexDirection: "row", alignItems: "center", gap: 3, backgroundColor: colors.primary, borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2, alignSelf: "flex-start", marginBottom: 2 },
+    adminBadgeText: { fontSize: 9, fontFamily: "Inter_700Bold", color: "#09090f", letterSpacing: 1.5, textTransform: "uppercase" },
     sessionCard: { backgroundColor: colors.card, borderRadius: colors.radius, borderWidth: 1, borderColor: colors.border, padding: 16, flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 10 },
     sessionName: { fontSize: 15, fontFamily: "Inter_700Bold", color: colors.foreground, textTransform: "uppercase", letterSpacing: 0.5 },
     badgeRow: { flexDirection: "row", flexWrap: "wrap", gap: 4, marginTop: 6 },
