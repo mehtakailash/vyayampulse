@@ -40,9 +40,9 @@ export default function ExerciseLibrary() {
         {categories?.map(c => (
           <Badge 
             key={c.id}
-            variant={category === c.name ? "default" : "outline"}
+            variant={category === c.id ? "default" : "outline"}
             className="cursor-pointer whitespace-nowrap uppercase tracking-wider"
-            onClick={() => setCategory(c.name)}
+            onClick={() => setCategory(c.id)}
           >
             {c.name}
           </Badge>
