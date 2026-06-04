@@ -58,6 +58,7 @@ export interface Exercise {
   defaultRestSeconds: number;
   difficulty: ExerciseDifficulty;
   isCompound: boolean;
+  imageUrl?: string | null;
 }
 
 export interface WorkoutExercise {

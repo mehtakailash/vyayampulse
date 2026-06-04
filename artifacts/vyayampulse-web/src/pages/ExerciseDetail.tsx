@@ -18,6 +18,16 @@ export default function ExerciseDetail() {
       </Link>
 
       <div className="space-y-4">
+        {ex.imageUrl && (
+          <div className="w-full h-56 rounded-xl overflow-hidden bg-muted">
+            <img
+              src={ex.imageUrl}
+              alt={ex.name}
+              className="w-full h-full object-cover"
+            />
+          </div>
+        )}
+
         <div className="flex items-center gap-2">
           <Badge className="uppercase tracking-wider">{ex.categoryName}</Badge>
           <Badge variant="outline" className="uppercase tracking-wider">{ex.difficulty}</Badge>

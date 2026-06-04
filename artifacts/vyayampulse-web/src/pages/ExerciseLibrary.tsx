@@ -57,18 +57,32 @@ export default function ExerciseLibrary() {
         <div className="grid gap-4">
           {exercises?.map(ex => (
             <Link key={ex.id} href={`/exercises/${ex.id}`}>
-              <Card className="p-4 bg-card hover:bg-muted/20 transition-colors border-card-border cursor-pointer group">
-                <div className="flex justify-between items-start mb-2">
-                  <h3 className="font-bold text-lg group-hover:text-primary transition-colors">{ex.name}</h3>
-                  <Badge variant="secondary" className="uppercase text-[10px] tracking-wider">{ex.difficulty}</Badge>
-                </div>
-                <div className="flex gap-2 mt-4">
-                  <span className="text-xs font-medium text-muted-foreground bg-background px-2 py-1 rounded-md uppercase tracking-wider">
-                    {ex.categoryName}
-                  </span>
-                  <span className="text-xs font-medium text-muted-foreground bg-background px-2 py-1 rounded-md uppercase tracking-wider">
-                    {ex.muscleGroups.join(", ")}
-                  </span>
+              <Card className="bg-card hover:bg-muted/20 transition-colors border-card-border cursor-pointer group overflow-hidden">
+                <div className="flex items-stretch">
+                  {ex.imageUrl && (
+                    <div className="w-24 h-24 shrink-0 overflow-hidden">
+                      <img
+                        src={ex.imageUrl}
+                        alt={ex.name}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        loading="lazy"
+                      />
+                    </div>
+                  )}
+                  <div className="p-4 flex-1 min-w-0">
+                    <div className="flex justify-between items-start gap-2 mb-2">
+                      <h3 className="font-bold text-base leading-tight group-hover:text-primary transition-colors">{ex.name}</h3>
+                      <Badge variant="secondary" className="uppercase text-[10px] tracking-wider shrink-0">{ex.difficulty}</Badge>
+                    </div>
+                    <div className="flex gap-2 flex-wrap">
+                      <span className="text-xs font-medium text-muted-foreground bg-background px-2 py-1 rounded-md uppercase tracking-wider">
+                        {ex.categoryName}
+                      </span>
+                      <span className="text-xs font-medium text-muted-foreground bg-background px-2 py-1 rounded-md uppercase tracking-wider truncate max-w-[180px]">
+                        {ex.muscleGroups.slice(0, 2).join(", ")}
+                      </span>
+                    </div>
+                  </div>
                 </div>
               </Card>
             </Link>

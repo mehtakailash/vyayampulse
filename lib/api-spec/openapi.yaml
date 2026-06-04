@@ -613,6 +613,9 @@ components:
           enum: [beginner, intermediate, advanced]
         isCompound:
           type: boolean
+        imageUrl:
+          type: string
+          nullable: true
       required:
         - id
         - name

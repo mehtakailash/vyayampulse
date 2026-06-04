@@ -818,11 +818,96 @@ EXERCISES = [
 
 EXERCISE_MAP = {e["id"]: e for e in EXERCISES}
 
+# Curated Unsplash photo IDs for each exercise
+_BASE = "https://images.unsplash.com/photo-"
+_Q = "?w=800&q=80&fit=crop&crop=center"
+IMAGE_MAP = {
+    # Chest
+    "bench-press":          _BASE + "1574680096145-d05b474e2155" + _Q,
+    "incline-bench-press":  _BASE + "1574680096145-d05b474e2155" + _Q,
+    "dumbbell-fly":         _BASE + "1583454110551-21f2fa2afe61" + _Q,
+    "push-up":              _BASE + "1571019613454-1cb2f99b2d8b" + _Q,
+    "cable-crossover":      _BASE + "1574680096145-d05b474e2155" + _Q,
+    "decline-bench-press":  _BASE + "1574680096145-d05b474e2155" + _Q,
+    # Biceps
+    "barbell-curl":         _BASE + "1583454110551-21f2fa2afe61" + _Q,
+    "dumbbell-curl":        _BASE + "1583454110551-21f2fa2afe61" + _Q,
+    "hammer-curl":          _BASE + "1583454110551-21f2fa2afe61" + _Q,
+    "preacher-curl":        _BASE + "1583454110551-21f2fa2afe61" + _Q,
+    "concentration-curl":   _BASE + "1583454110551-21f2fa2afe61" + _Q,
+    "cable-curl":           _BASE + "1583454110551-21f2fa2afe61" + _Q,
+    # Triceps
+    "tricep-pushdown":      _BASE + "1574680096145-d05b474e2155" + _Q,
+    "skull-crusher":        _BASE + "1574680096145-d05b474e2155" + _Q,
+    "tricep-dip":           _BASE + "1571019613454-1cb2f99b2d8b" + _Q,
+    "overhead-tricep-extension": _BASE + "1583454110551-21f2fa2afe61" + _Q,
+    "close-grip-bench":     _BASE + "1574680096145-d05b474e2155" + _Q,
+    # Shoulders
+    "overhead-press":       _BASE + "1574680096145-d05b474e2155" + _Q,
+    "lateral-raise":        _BASE + "1583454110551-21f2fa2afe61" + _Q,
+    "front-raise":          _BASE + "1583454110551-21f2fa2afe61" + _Q,
+    "arnold-press":         _BASE + "1583454110551-21f2fa2afe61" + _Q,
+    "reverse-fly":          _BASE + "1583454110551-21f2fa2afe61" + _Q,
+    "upright-row":          _BASE + "1574680096145-d05b474e2155" + _Q,
+    # Back
+    "deadlift":             _BASE + "1517836357463-d25dfeac3438" + _Q,
+    "pull-up":              _BASE + "1528720208104-3d9bd03cc9de" + _Q,
+    "bent-over-row":        _BASE + "1517836357463-d25dfeac3438" + _Q,
+    "lat-pulldown":         _BASE + "1517836357463-d25dfeac3438" + _Q,
+    "seated-cable-row":     _BASE + "1517836357463-d25dfeac3438" + _Q,
+    "chin-up":              _BASE + "1528720208104-3d9bd03cc9de" + _Q,
+    "t-bar-row":            _BASE + "1517836357463-d25dfeac3438" + _Q,
+    # Legs
+    "squat":                _BASE + "1571019614242-c5c5dee9f50b" + _Q,
+    "leg-press":            _BASE + "1571019614242-c5c5dee9f50b" + _Q,
+    "lunges":               _BASE + "1571019614242-c5c5dee9f50b" + _Q,
+    "romanian-deadlift":    _BASE + "1517836357463-d25dfeac3438" + _Q,
+    "leg-curl":             _BASE + "1571019614242-c5c5dee9f50b" + _Q,
+    "leg-extension":        _BASE + "1571019614242-c5c5dee9f50b" + _Q,
+    "calf-raise":           _BASE + "1571019614242-c5c5dee9f50b" + _Q,
+    "hack-squat":           _BASE + "1571019614242-c5c5dee9f50b" + _Q,
+    # Core
+    "plank":                _BASE + "1580086319619-3ed498161c77" + _Q,
+    "crunch":               _BASE + "1580086319619-3ed498161c77" + _Q,
+    "russian-twist":        _BASE + "1580086319619-3ed498161c77" + _Q,
+    "leg-raise":            _BASE + "1580086319619-3ed498161c77" + _Q,
+    "ab-wheel":             _BASE + "1580086319619-3ed498161c77" + _Q,
+    "cable-crunch":         _BASE + "1580086319619-3ed498161c77" + _Q,
+    # Cardio
+    "treadmill-run":        _BASE + "1538805060514-2385765d058b" + _Q,
+    "rowing-machine":       _BASE + "1538805060514-2385765d058b" + _Q,
+    "jump-rope":            _BASE + "1538805060514-2385765d058b" + _Q,
+    "cycling":              _BASE + "1538805060514-2385765d058b" + _Q,
+    "burpee":               _BASE + "1538805060514-2385765d058b" + _Q,
+    # Flexibility
+    "hip-flexor-stretch":   _BASE + "1566501206188-5dd0cf160a0e" + _Q,
+    "hamstring-stretch":    _BASE + "1566501206188-5dd0cf160a0e" + _Q,
+    "lat-stretch":          _BASE + "1566501206188-5dd0cf160a0e" + _Q,
+    "pigeon-pose":          _BASE + "1566501206188-5dd0cf160a0e" + _Q,
+    "foam-roll-back":       _BASE + "1566501206188-5dd0cf160a0e" + _Q,
+}
+
+# Category fallback images
+CATEGORY_IMAGE_MAP = {
+    "chest":       _BASE + "1574680096145-d05b474e2155" + _Q,
+    "biceps":      _BASE + "1583454110551-21f2fa2afe61" + _Q,
+    "triceps":     _BASE + "1534367990-4fb84c3c12e3"   + _Q,
+    "shoulders":   _BASE + "1581009146145-b5ef050c2e1e" + _Q,
+    "back":        _BASE + "1517836357463-d25dfeac3438" + _Q,
+    "legs":        _BASE + "1571019614242-c5c5dee9f50b" + _Q,
+    "core":        _BASE + "1580086319619-3ed498161c77" + _Q,
+    "cardio":      _BASE + "1538805060514-2385765d058b" + _Q,
+    "flexibility": _BASE + "1566501206188-5dd0cf160a0e" + _Q,
+}
+
 
 def get_exercise_with_category(exercise: dict) -> dict:
+    cat = exercise["category"]
+    image_url = IMAGE_MAP.get(exercise["id"]) or CATEGORY_IMAGE_MAP.get(cat)
     return {
         **exercise,
-        "categoryName": CATEGORY_MAP.get(exercise["category"], exercise["category"]),
+        "categoryName": CATEGORY_MAP.get(cat, cat),
+        "imageUrl": image_url,
     }
 
 
