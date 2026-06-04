@@ -40,7 +40,12 @@ _pkce_store: dict = {}
 
 
 def get_current_user(request: Request):
+    # Accept either a session cookie (web) or a Bearer token (native mobile)
     session_id = request.cookies.get(SESSION_COOKIE_NAME)
+    if not session_id:
+        auth_header = request.headers.get("authorization", "")
+        if auth_header.startswith("Bearer "):
+            session_id = auth_header[7:].strip()
     if not session_id:
         return None
     session = get_session(session_id)
@@ -306,6 +311,11 @@ async def callback(request: Request, response: Response, code: str = None, state
         user = await exchange_code_for_user(code, pkce_data["code_verifier"])
         session_id = create_session(user["id"])
         return_to = pkce_data.get("returnTo", "/")
+        # Native mobile: returnTo is a deep-link scheme — pass session via query param
+        if "://" in return_to and not return_to.startswith("http"):
+            sep = "&" if "?" in return_to else "?"
+            return RedirectResponse(f"{return_to}{sep}session={session_id}", status_code=302)
+        # Web: set a session cookie
         redirect = RedirectResponse(return_to, status_code=302)
         is_prod = os.environ.get("REPLIT_DEPLOYMENT", "") == "1"
         redirect.set_cookie(

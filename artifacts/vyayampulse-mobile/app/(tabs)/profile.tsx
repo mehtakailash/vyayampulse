@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  TextInput, ActivityIndicator, Platform, Alert,
+  TextInput, ActivityIndicator, Platform,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
@@ -9,6 +9,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useGetCurrentAuthUser, useUpdateUserProfile } from "@workspace/api-client-react";
 import { useColors } from "@/hooks/useColors";
 import { useWeightUnit } from "@/hooks/useWeightUnit";
+import { useAuth } from "@/hooks/useAuth";
 import * as Haptics from "expo-haptics";
 
 export default function ProfileScreen() {
@@ -16,7 +17,9 @@ export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const s = makeStyles(colors);
   const queryClient = useQueryClient();
-  const { data: auth } = useGetCurrentAuthUser();
+  const domain = process.env.EXPO_PUBLIC_DOMAIN;
+  const { token, login, logout } = useAuth(domain);
+  const { data: auth, refetch: refetchAuth } = useGetCurrentAuthUser();
   const { unit, toggle } = useWeightUnit();
   const user = auth?.user ?? null;
 
@@ -83,12 +86,14 @@ export default function ProfileScreen() {
           <Text style={s.guestSub}>Sign in to save workouts across devices.</Text>
           <TouchableOpacity
             style={s.loginButton}
-            onPress={() => {
-              const domain = (globalThis as any).__REPLIT_DOMAINS__?.[0];
-              const base = domain ? `https://${domain}` : "";
-              // Expo web
+            onPress={async () => {
               if (Platform.OS === "web") {
+                const base = domain ? `https://${domain}` : "";
                 window.location.href = `${base}/api/login`;
+              } else {
+                await login();
+                await refetchAuth();
+                queryClient.invalidateQueries();
               }
             }}
             activeOpacity={0.8}
@@ -191,8 +196,9 @@ export default function ProfileScreen() {
           {!editing && (
             <TouchableOpacity
               style={s.signOutButton}
-              onPress={() => {
-                if (Platform.OS === "web") window.location.href = "/api/logout";
+              onPress={async () => {
+                await logout();
+                queryClient.invalidateQueries();
               }}
               activeOpacity={0.8}
             >
