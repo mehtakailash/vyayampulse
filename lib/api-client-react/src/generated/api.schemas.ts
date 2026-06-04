@@ -29,6 +29,11 @@ export interface AuthUserResponse {
   user: AuthUser | null;
 }
 
+export interface UpdateProfileRequest {
+  username?: string | null;
+  displayName?: string | null;
+}
+
 export interface AdminUser {
   id: string;
   username: string;

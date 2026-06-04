@@ -22,6 +22,7 @@ from auth import (
     get_user_by_id, create_guest_id, make_pkce,
     build_auth_url, exchange_code_for_user,
     set_admin_status, get_all_users, has_any_admin,
+    update_user_profile,
 )
 from ai_service import get_rest_suggestion, get_workout_suggestions
 
@@ -235,6 +236,41 @@ async def revoke_user_admin(request: Request, user_id: str):
         raise HTTPException(status_code=404, detail="User not found")
     updated = set_admin_status(user_id, False)
     return format_admin_user(updated)
+
+
+class UpdateProfileBody(BaseModel):
+    username: Optional[str] = None
+    displayName: Optional[str] = None
+
+
+@app.patch("/auth/user/profile")
+async def patch_user_profile(request: Request, body: UpdateProfileBody):
+    import re
+    user = get_current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    if body.username is not None:
+        if not re.match(r'^[a-zA-Z0-9_-]{3,30}$', body.username):
+            raise HTTPException(
+                status_code=400,
+                detail="Username must be 3–30 characters: letters, numbers, _ or - only",
+            )
+    updated = update_user_profile(
+        user["id"],
+        username=body.username,
+        display_name=body.displayName,
+    )
+    if updated is None:
+        raise HTTPException(status_code=409, detail="Username already taken")
+    return {
+        "user": {
+            "id": updated["id"],
+            "username": updated["username"],
+            "displayName": updated["display_name"],
+            "profileImage": updated.get("profile_image"),
+            "isAdmin": bool(updated.get("is_admin", 0)),
+        }
+    }
 
 
 @app.get("/login")

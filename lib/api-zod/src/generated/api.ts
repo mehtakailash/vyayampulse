@@ -31,6 +31,25 @@ export const GetCurrentAuthUserResponse = zod.object({
 
 
 /**
+ * @summary Update the current user's username or display name
+ */
+export const UpdateUserProfileBody = zod.object({
+  "username": zod.string().nullish(),
+  "displayName": zod.string().nullish()
+})
+
+export const UpdateUserProfileResponse = zod.object({
+  "user": zod.union([zod.object({
+  "id": zod.string(),
+  "username": zod.string(),
+  "displayName": zod.string(),
+  "profileImage": zod.string().nullish(),
+  "isAdmin": zod.boolean()
+}),zod.null()]).nullable()
+})
+
+
+/**
  * @summary List all exercises, optionally filtered by category
  */
 export const ListExercisesQueryParams = zod.object({

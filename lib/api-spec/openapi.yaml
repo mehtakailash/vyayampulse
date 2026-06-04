@@ -49,6 +49,31 @@ paths:
               schema:
                 $ref: "#/components/schemas/AuthUserResponse"
 
+  /auth/user/profile:
+    patch:
+      operationId: updateUserProfile
+      tags: [auth]
+      summary: Update the current user's username or display name
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProfileRequest"
+      responses:
+        "200":
+          description: Updated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUserResponse"
+        "400":
+          description: Validation error
+        "401":
+          description: Not authenticated
+        "409":
+          description: Username already taken
+
   /exercises:
     get:
       operationId: listExercises
@@ -610,6 +635,16 @@ components:
             - type: "null"
       required:
         - user
+
+    UpdateProfileRequest:
+      type: object
+      properties:
+        username:
+          type: string
+          nullable: true
+        displayName:
+          type: string
+          nullable: true
 
     AuthUser:
       type: object

@@ -141,15 +141,35 @@ def get_all_users() -> list:
 def upsert_user(user_id: str, username: str, display_name: str, profile_image: str = None) -> dict:
     conn = get_db()
     try:
+        # On first login: set all fields. On subsequent logins: preserve username so
+        # users can customise it without it being overwritten by the OIDC provider.
         conn.execute(
             """INSERT INTO users (id, username, display_name, profile_image)
                VALUES (?, ?, ?, ?)
                ON CONFLICT(id) DO UPDATE SET
-                 username=excluded.username,
                  display_name=excluded.display_name,
                  profile_image=excluded.profile_image""",
             (user_id, username, display_name, profile_image),
         )
+        conn.commit()
+        return get_user_by_id(user_id)
+    finally:
+        conn.close()
+
+
+def update_user_profile(user_id: str, username: str = None, display_name: str = None):
+    conn = get_db()
+    try:
+        if username is not None:
+            conflict = conn.execute(
+                "SELECT id FROM users WHERE LOWER(username) = LOWER(?) AND id != ?",
+                (username, user_id),
+            ).fetchone()
+            if conflict:
+                return None  # username already taken
+            conn.execute("UPDATE users SET username = ? WHERE id = ?", (username, user_id))
+        if display_name is not None:
+            conn.execute("UPDATE users SET display_name = ? WHERE id = ?", (display_name, user_id))
         conn.commit()
         return get_user_by_id(user_id)
     finally:
