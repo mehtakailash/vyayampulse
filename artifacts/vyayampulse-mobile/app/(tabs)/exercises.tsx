@@ -125,7 +125,7 @@ function makeStyles(colors: ReturnType<typeof import("@/hooks/useColors").useCol
     title: { fontSize: 28, fontFamily: "Inter_700Bold", color: colors.foreground, paddingHorizontal: 16, marginBottom: 12, marginTop: Platform.OS === "web" ? 20 : 8 },
     searchBox: { flexDirection: "row", alignItems: "center", backgroundColor: colors.card, borderRadius: colors.radius, borderWidth: 1, borderColor: colors.border, marginHorizontal: 16, marginBottom: 12, paddingHorizontal: 12, gap: 8, height: 46 },
     searchInput: { flex: 1, fontFamily: "Inter_400Regular", fontSize: 14, color: colors.foreground },
-    pillScroll: { flexShrink: 0 },
+    pillScroll: { flexShrink: 0, flexGrow: 0 },
     pillScrollContent: { paddingHorizontal: 16, gap: 8, paddingTop: 2, paddingBottom: 14, flexDirection: "row" },
     pill: { paddingHorizontal: 16, paddingVertical: 12, borderRadius: 20, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
     pillActive: { backgroundColor: colors.primary, borderColor: colors.primary },
