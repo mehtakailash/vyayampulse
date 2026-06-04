@@ -186,6 +186,15 @@ export default function AdminPanel() {
           {usersLoading && <Loader2 className="w-3 h-3 animate-spin" />}
         </h2>
 
+        {/* Diagnostic: raw API breakdown — helps debug prod issues */}
+        {!usersLoading && users && (
+          <p className="text-[11px] text-muted-foreground font-mono bg-muted/40 border border-border rounded px-3 py-1.5">
+            API returned <strong>{users.length}</strong> user{users.length !== 1 ? "s" : ""} total
+            {" · "}<strong>{users.filter(u => u.isAdmin).length}</strong> admin{users.filter(u => u.isAdmin).length !== 1 ? "s" : ""}
+            {" · "}<strong>{users.filter(u => !u.isAdmin).length}</strong> regular
+          </p>
+        )}
+
         <div className="space-y-2">
           {/* You — always visible */}
           {me && (
