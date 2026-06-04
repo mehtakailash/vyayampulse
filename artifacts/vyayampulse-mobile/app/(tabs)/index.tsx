@@ -19,6 +19,7 @@ export default function HomeScreen() {
   const { data: sessions, isLoading, refetch, isRefetching } = useListSessions();
   const { unit, toggle } = useWeightUnit();
 
+  const activeSessions = (sessions ?? []).filter(s => !s.completedAt);
   const completedSessions = (sessions ?? []).filter(s => s.completedAt);
   const recentSessions = completedSessions.slice(0, 5);
   const isGuest = !auth?.user;
@@ -96,8 +97,48 @@ export default function HomeScreen() {
           </Text>
         </TouchableOpacity>
 
+        {/* In-progress sessions */}
+        {!isLoading && activeSessions.length > 0 && (
+          <>
+            <Text style={s.sectionTitle}>In Progress</Text>
+            {activeSessions.map(session => {
+              const cats = [...new Set((session.exercises ?? []).map(e => e.exercise.categoryName).filter(Boolean))];
+              const name = (!session.name || session.name === "Empty Session")
+                ? format(new Date(session.startedAt), "EEE, MMM d")
+                : session.name;
+              return (
+                <TouchableOpacity
+                  key={session.id}
+                  style={[s.sessionCard, s.activeCard]}
+                  onPress={() => router.push(`/session/${session.id}`)}
+                  activeOpacity={0.75}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.sessionName}>{name}</Text>
+                    <Text style={s.activeLabel}>ACTIVE</Text>
+                    {cats.length > 0 && (
+                      <View style={s.badgeRow}>
+                        {cats.slice(0, 3).map(cat => (
+                          <View key={cat} style={s.badge}>
+                            <Text style={s.badgeText}>{cat}</Text>
+                          </View>
+                        ))}
+                      </View>
+                    )}
+                  </View>
+                  <View style={{ alignItems: "flex-end", gap: 6 }}>
+                    <View style={s.resumeBtn}>
+                      <Text style={s.resumeBtnText}>RESUME</Text>
+                    </View>
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+          </>
+        )}
+
         {/* Recent sessions */}
-        <Text style={s.sectionTitle}>Recent Sessions</Text>
+        <Text style={[s.sectionTitle, activeSessions.length > 0 && { marginTop: 16 }]}>Recent Sessions</Text>
 
         {isLoading ? (
           <ActivityIndicator color={colors.primary} style={{ marginTop: 24 }} />
@@ -105,7 +146,7 @@ export default function HomeScreen() {
           <View style={s.emptyCard}>
             <MaterialCommunityIcons name="dumbbell" size={40} color={colors.muted} />
             <Text style={s.emptyText}>No sessions yet</Text>
-            <Text style={s.emptySubText}>Complete a workout and it'll appear here</Text>
+            <Text style={s.emptySubText}>Start a workout and it'll appear here</Text>
           </View>
         ) : (
           recentSessions.map(session => {
@@ -133,12 +174,7 @@ export default function HomeScreen() {
                   )}
                 </View>
                 <View style={{ alignItems: "flex-end" }}>
-                  <Text style={[s.statusText, { color: session.completedAt ? colors.primary : "#f59e0b" }]}>
-                    {session.completedAt ? "DONE" : "ACTIVE"}
-                  </Text>
-                  {session.totalDurationMinutes != null && (
-                    <Text style={s.durationText}>{session.totalDurationMinutes} min</Text>
-                  )}
+                  <Text style={s.statusText}>{session.totalDurationMinutes != null ? `${session.totalDurationMinutes} min` : "DONE"}</Text>
                 </View>
               </TouchableOpacity>
             );
@@ -184,11 +220,14 @@ function makeStyles(colors: ReturnType<typeof import("@/hooks/useColors").useCol
     adminBadge: { flexDirection: "row", alignItems: "center", gap: 3, backgroundColor: colors.primary, borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2, alignSelf: "flex-start", marginBottom: 2 },
     adminBadgeText: { fontSize: 9, fontFamily: "Inter_700Bold", color: "#09090f", letterSpacing: 1.5, textTransform: "uppercase" },
     sessionCard: { backgroundColor: colors.card, borderRadius: colors.radius, borderWidth: 1, borderColor: colors.border, padding: 16, flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 10 },
+    activeCard: { borderColor: "#f59e0b40", backgroundColor: `#f59e0b08` },
     sessionName: { fontSize: 15, fontFamily: "Inter_700Bold", color: colors.foreground, textTransform: "uppercase", letterSpacing: 0.5 },
+    activeLabel: { fontSize: 10, fontFamily: "Inter_700Bold", color: "#f59e0b", letterSpacing: 2, marginTop: 3 },
+    resumeBtn: { backgroundColor: "#f59e0b", borderRadius: 6, paddingHorizontal: 12, paddingVertical: 6 },
+    resumeBtnText: { fontSize: 11, fontFamily: "Inter_700Bold", color: "#09090f", letterSpacing: 1.5 },
     badgeRow: { flexDirection: "row", flexWrap: "wrap", gap: 4, marginTop: 6 },
     badge: { backgroundColor: colors.secondary, borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2 },
     badgeText: { fontSize: 10, fontFamily: "Inter_700Bold", color: colors.mutedForeground, letterSpacing: 0.8, textTransform: "uppercase" },
-    statusText: { fontSize: 11, fontFamily: "Inter_700Bold", letterSpacing: 1 },
-    durationText: { fontSize: 14, fontFamily: "Inter_700Bold", color: colors.foreground, marginTop: 2 },
+    statusText: { fontSize: 12, fontFamily: "Inter_600SemiBold", color: colors.mutedForeground },
   });
 }
