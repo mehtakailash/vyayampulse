@@ -3,15 +3,14 @@ import {
   View, Text, StyleSheet, FlatList, TouchableOpacity,
   ActivityIndicator, TextInput, Platform,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useListExercises, useListExerciseCategories } from "@workspace/api-client-react";
 import { useColors } from "@/hooks/useColors";
 
 export default function ExercisesScreen() {
   const colors = useColors();
-  const insets = useSafeAreaInsets();
   const router = useRouter();
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<string | null>(null);
@@ -25,11 +24,10 @@ export default function ExercisesScreen() {
     !search || e.name.toLowerCase().includes(search.toLowerCase())
   );
 
-  const topPad = Platform.OS === "web" ? 67 : insets.top;
   const s = makeStyles(colors);
 
   return (
-    <View style={[s.container, { paddingTop: topPad }]}>
+    <SafeAreaView style={s.safeArea} edges={["top"]}>
       <Text style={s.title}>Exercises</Text>
 
       {/* Search */}
@@ -43,7 +41,7 @@ export default function ExercisesScreen() {
           onChangeText={setSearch}
         />
         {search.length > 0 && (
-          <TouchableOpacity onPress={() => setSearch("")}>
+          <TouchableOpacity onPress={() => setSearch("")} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
             <Ionicons name="close-circle" size={16} color={colors.mutedForeground} />
           </TouchableOpacity>
         )}
@@ -78,7 +76,10 @@ export default function ExercisesScreen() {
           data={filtered}
           keyExtractor={item => item.id}
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: Platform.OS === "web" ? 114 : 90 }}
+          contentContainerStyle={{
+            paddingHorizontal: 16,
+            paddingBottom: Platform.OS === "web" ? 114 : 90,
+          }}
           ListEmptyComponent={
             <View style={s.empty}>
               <MaterialCommunityIcons name="dumbbell" size={40} color={colors.muted} />
@@ -91,13 +92,13 @@ export default function ExercisesScreen() {
               onPress={() => router.push(`/exercise/${item.id}`)}
               activeOpacity={0.75}
             >
-              <View style={{ flex: 1 }}>
+              <View style={{ flex: 1, marginRight: 8 }}>
                 <Text style={s.cardName}>{item.name}</Text>
-                <Text style={s.cardMeta}>
+                <Text style={s.cardMeta} numberOfLines={1}>
                   {item.categoryName} · {item.equipment} · {item.difficulty}
                 </Text>
               </View>
-              <View style={{ alignItems: "flex-end", gap: 4 }}>
+              <View style={{ alignItems: "flex-end", gap: 4, flexShrink: 0 }}>
                 {item.isCompound && (
                   <View style={s.compoundBadge}>
                     <Text style={s.compoundText}>Compound</Text>
@@ -109,26 +110,26 @@ export default function ExercisesScreen() {
           )}
         />
       )}
-    </View>
+    </SafeAreaView>
   );
 }
 
 function makeStyles(colors: ReturnType<typeof import("@/hooks/useColors").useColors>) {
   return StyleSheet.create({
-    container: { flex: 1, backgroundColor: colors.background },
-    title: { fontSize: 28, fontFamily: "Inter_700Bold", color: colors.foreground, letterSpacing: -0.5, paddingHorizontal: 16, marginBottom: 12 },
-    searchBox: { flexDirection: "row", alignItems: "center", backgroundColor: colors.card, borderRadius: colors.radius, borderWidth: 1, borderColor: colors.border, marginHorizontal: 16, marginBottom: 12, paddingHorizontal: 12, gap: 8, height: 44 },
+    safeArea: { flex: 1, backgroundColor: colors.background },
+    title: { fontSize: 28, fontFamily: "Inter_700Bold", color: colors.foreground, paddingHorizontal: 16, marginBottom: 12, marginTop: Platform.OS === "web" ? 20 : 8 },
+    searchBox: { flexDirection: "row", alignItems: "center", backgroundColor: colors.card, borderRadius: colors.radius, borderWidth: 1, borderColor: colors.border, marginHorizontal: 16, marginBottom: 12, paddingHorizontal: 12, gap: 8, height: 46 },
     searchInput: { flex: 1, fontFamily: "Inter_400Regular", fontSize: 14, color: colors.foreground },
-    pill: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
+    pill: { paddingHorizontal: 16, paddingVertical: 9, borderRadius: 20, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
     pillActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-    pillText: { fontFamily: "Inter_600SemiBold", fontSize: 12, color: colors.mutedForeground, textTransform: "uppercase", letterSpacing: 0.8 },
+    pillText: { fontFamily: "Inter_600SemiBold", fontSize: 13, color: colors.mutedForeground },
     pillTextActive: { color: colors.primaryForeground },
     empty: { alignItems: "center", paddingTop: 60, gap: 12 },
     emptyText: { fontSize: 15, fontFamily: "Inter_500Medium", color: colors.mutedForeground },
-    card: { backgroundColor: colors.card, borderRadius: colors.radius, borderWidth: 1, borderColor: colors.border, padding: 14, marginBottom: 8, flexDirection: "row", alignItems: "center", gap: 12 },
-    cardName: { fontSize: 15, fontFamily: "Inter_700Bold", color: colors.foreground, textTransform: "uppercase", letterSpacing: 0.3 },
+    card: { backgroundColor: colors.card, borderRadius: colors.radius, borderWidth: 1, borderColor: colors.border, padding: 14, marginBottom: 8, flexDirection: "row", alignItems: "center" },
+    cardName: { fontSize: 15, fontFamily: "Inter_700Bold", color: colors.foreground },
     cardMeta: { fontSize: 12, fontFamily: "Inter_400Regular", color: colors.mutedForeground, marginTop: 3, textTransform: "capitalize" },
-    compoundBadge: { backgroundColor: colors.secondary, borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2 },
-    compoundText: { fontSize: 9, fontFamily: "Inter_700Bold", color: colors.mutedForeground, textTransform: "uppercase", letterSpacing: 1 },
+    compoundBadge: { backgroundColor: colors.secondary, borderRadius: 4, paddingHorizontal: 8, paddingVertical: 3 },
+    compoundText: { fontSize: 10, fontFamily: "Inter_600SemiBold", color: colors.mutedForeground },
   });
 }
