@@ -71,11 +71,12 @@ export default function ExercisesScreen() {
         })}
       </ScrollView>
 
-      {isLoading ? (
-        <ActivityIndicator color={colors.primary} style={{ marginTop: 32 }} />
-      ) : (
+      <View style={s.listArea}>
+        {isLoading && (
+          <ActivityIndicator color={colors.primary} style={s.loadingIndicator} />
+        )}
         <FlatList
-          data={filtered}
+          data={isLoading ? [] : filtered}
           keyExtractor={item => item.id}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{
@@ -83,10 +84,12 @@ export default function ExercisesScreen() {
             paddingBottom: Platform.OS === "web" ? 114 : 90,
           }}
           ListEmptyComponent={
-            <View style={s.empty}>
-              <MaterialCommunityIcons name="dumbbell" size={40} color={colors.muted} />
-              <Text style={s.emptyText}>No exercises found</Text>
-            </View>
+            !isLoading ? (
+              <View style={s.empty}>
+                <MaterialCommunityIcons name="dumbbell" size={40} color={colors.muted} />
+                <Text style={s.emptyText}>No exercises found</Text>
+              </View>
+            ) : null
           }
           renderItem={({ item }) => (
             <TouchableOpacity
@@ -111,7 +114,7 @@ export default function ExercisesScreen() {
             </TouchableOpacity>
           )}
         />
-      )}
+      </View>
     </View>
   );
 }
