@@ -523,6 +523,21 @@ class UpdateSessionBody(BaseModel):
     notes: Optional[str] = None
 
 
+@app.delete("/sessions/{session_id}")
+async def delete_session_endpoint(session_id: str):
+    conn = get_db()
+    try:
+        se_rows = conn.execute("SELECT id FROM session_exercises WHERE session_id = ?", (session_id,)).fetchall()
+        for se_row in se_rows:
+            conn.execute("DELETE FROM set_logs WHERE session_exercise_id = ?", (se_row["id"],))
+        conn.execute("DELETE FROM session_exercises WHERE session_id = ?", (session_id,))
+        conn.execute("DELETE FROM workout_sessions WHERE id = ?", (session_id,))
+        conn.commit()
+    finally:
+        conn.close()
+    return {"success": True}
+
+
 @app.put("/sessions/{session_id}")
 async def update_session(session_id: str, body: UpdateSessionBody, request: Request):
     conn = get_db()

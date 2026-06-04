@@ -1,4 +1,4 @@
-import { useGetSession, useUpdateSession, useLogSet, useUpdateRestTime, useGetAiRestSuggestion, useAddExerciseToSession, useRemoveExerciseFromSession, getGetSessionQueryKey, useListExercises } from "@workspace/api-client-react";
+import { useGetSession, useUpdateSession, useLogSet, useUpdateRestTime, useGetAiRestSuggestion, useAddExerciseToSession, useRemoveExerciseFromSession, getGetSessionQueryKey, getListSessionsQueryKey, useListExercises, useDeleteSession } from "@workspace/api-client-react";
 import { Badge } from "@/components/ui/badge";
 import { useParams, Link, useLocation } from "wouter";
 import { ArrowLeft, Check, Plus, Trash2, Timer, Sparkles, Minus, Loader2, X, ChevronDown, ChevronUp } from "lucide-react";
@@ -36,6 +36,7 @@ export default function SessionDetail() {
   const logSet = useLogSet();
   const updateRestTime = useUpdateRestTime();
   const getAiRest = useGetAiRestSuggestion();
+  const deleteSessionMutation = useDeleteSession();
 
   const [restRemaining, setRestRemaining] = useState<number>(0);
   const [timerMinimized, setTimerMinimized] = useState(false);
@@ -115,11 +116,32 @@ export default function SessionDetail() {
           <ArrowLeft className="w-4 h-4 mr-2" />
           Back
         </Link>
-        {isActive && (
-          <Button variant="destructive" className="font-bold uppercase tracking-widest" onClick={handleFinishWorkout} data-testid="button-finish-workout">
-            Finish Workout
-          </Button>
-        )}
+        <div className="flex gap-2">
+          {!isActive && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="text-muted-foreground hover:text-destructive"
+              onClick={() => {
+                if (!confirm("Delete this session? This cannot be undone.")) return;
+                deleteSessionMutation.mutate({ id: id! }, {
+                  onSuccess: () => {
+                    queryClient.invalidateQueries({ queryKey: getListSessionsQueryKey() });
+                    setLocation("/history");
+                  }
+                });
+              }}
+              data-testid="button-delete-session"
+            >
+              <Trash2 className="w-4 h-4" />
+            </Button>
+          )}
+          {isActive && (
+            <Button variant="destructive" className="font-bold uppercase tracking-widest" onClick={handleFinishWorkout} data-testid="button-finish-workout">
+              Finish Workout
+            </Button>
+          )}
+        </div>
       </header>
 
       {restRemaining > 0 && (
@@ -259,122 +281,217 @@ export default function SessionDetail() {
               </div>
 
               {isOpen && <div className="border-t border-card-border p-4 space-y-3">
-                <div className="grid grid-cols-[1.5rem_1fr_1fr_2.5rem_2.5rem] gap-2 text-xs font-bold text-muted-foreground uppercase tracking-wider text-center">
-                  <div>#</div>
-                  <div>Kg</div>
-                  <div>Reps</div>
-                  <div></div>
-                  <div></div>
-                </div>
+                {/* ── History view: only logged sets, editable ── */}
+                {!isActive && (
+                  <>
+                    {se.sets.length === 0 ? (
+                      <p className="text-sm text-muted-foreground text-center py-2">No sets logged</p>
+                    ) : (
+                      <>
+                        <div className="grid grid-cols-[1.5rem_1fr_1fr_2.5rem_2.5rem] gap-2 text-xs font-bold text-muted-foreground uppercase tracking-wider text-center">
+                          <div>#</div>
+                          <div>Kg</div>
+                          <div>Reps</div>
+                          <div></div>
+                          <div></div>
+                        </div>
+                        {se.sets.map((sl) => {
+                          const saveKey = `log-${se.exerciseId}-${sl.setNumber}`;
+                          const delKey = `del-${se.exerciseId}-${sl.setNumber}`;
+                          const isPendingSave = pendingSetOps.has(saveKey);
+                          const isPendingDel = pendingSetOps.has(delKey);
+                          return (
+                            <div
+                              key={sl.setNumber}
+                              className="grid grid-cols-[1.5rem_1fr_1fr_2.5rem_2.5rem] gap-2 items-center text-center p-2 rounded-lg bg-primary/10"
+                              data-testid={`row-set-${se.exerciseId}-${sl.setNumber}`}
+                            >
+                              <div className="font-bold text-sm">{sl.setNumber}</div>
+                              <div>
+                                <Input
+                                  type="number"
+                                  min={0}
+                                  step={0.5}
+                                  defaultValue={sl.weightKg ?? 0}
+                                  className="h-9 text-center font-bold bg-background border-border text-sm"
+                                  id={`weight-${se.exerciseId}-${sl.setNumber}`}
+                                  data-testid={`input-weight-${se.exerciseId}-${sl.setNumber}`}
+                                />
+                              </div>
+                              <div>
+                                <Input
+                                  type="number"
+                                  min={0}
+                                  defaultValue={sl.reps}
+                                  className="h-9 text-center font-bold bg-background border-border text-sm"
+                                  id={`reps-${se.exerciseId}-${sl.setNumber}`}
+                                  data-testid={`input-reps-${se.exerciseId}-${sl.setNumber}`}
+                                />
+                              </div>
+                              <div>
+                                <Button
+                                  size="icon"
+                                  variant="secondary"
+                                  className="w-full h-9 hover:bg-primary hover:text-primary-foreground transition-colors"
+                                  disabled={isPendingSave}
+                                  onClick={() => {
+                                    const w = parseFloat((document.getElementById(`weight-${se.exerciseId}-${sl.setNumber}`) as HTMLInputElement)?.value || "0") || 0;
+                                    const r = parseInt((document.getElementById(`reps-${se.exerciseId}-${sl.setNumber}`) as HTMLInputElement)?.value || "0") || 0;
+                                    const key = saveKey;
+                                    setPendingSetOps(s => new Set(s).add(key));
+                                    logSet.mutate(
+                                      { id: id!, exerciseId: se.exerciseId, data: { setNumber: sl.setNumber, reps: r, weightKg: w || undefined, restSeconds: sl.restSeconds } },
+                                      {
+                                        onSuccess: () => {
+                                          queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey(id!) });
+                                          setPendingSetOps(s => { const n = new Set(s); n.delete(key); return n; });
+                                        },
+                                        onError: () => setPendingSetOps(s => { const n = new Set(s); n.delete(key); return n; })
+                                      }
+                                    );
+                                  }}
+                                  data-testid={`button-save-set-${se.exerciseId}-${sl.setNumber}`}
+                                >
+                                  {isPendingSave ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+                                </Button>
+                              </div>
+                              <div>
+                                <Button
+                                  size="icon"
+                                  variant="ghost"
+                                  className="w-full h-9 text-muted-foreground hover:text-destructive"
+                                  disabled={isPendingDel}
+                                  onClick={() => handleDeleteSet(se.exerciseId, sl.setNumber)}
+                                  data-testid={`button-del-set-${se.exerciseId}-${sl.setNumber}`}
+                                >
+                                  {isPendingDel ? <Loader2 className="w-3 h-3 animate-spin" /> : <X className="w-4 h-4" />}
+                                </Button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </>
+                    )}
+                  </>
+                )}
 
-                {Array.from({ length: se.plannedSets }).map((_, i) => {
-                  const setNumber = i + 1;
-                  const existingSet = se.sets.find(s => s.setNumber === setNumber);
-                  const isLogged = !!existingSet;
-                  const logKey = `log-${se.exerciseId}-${setNumber}`;
-                  const delKey = `del-${se.exerciseId}-${setNumber}`;
-                  const isPendingLog = pendingSetOps.has(logKey);
-                  const isPendingDel = pendingSetOps.has(delKey);
-
-                  return (
-                    <div
-                      key={setNumber}
-                      className={`grid grid-cols-[1.5rem_1fr_1fr_2.5rem_2.5rem] gap-2 items-center text-center p-2 rounded-lg transition-colors ${isLogged ? 'bg-primary/10' : 'bg-muted/10'}`}
-                      data-testid={`row-set-${se.exerciseId}-${setNumber}`}
-                    >
-                      <div className="font-bold text-sm">{setNumber}</div>
-                      <div>
-                        <Input
-                          type="number"
-                          min={0}
-                          step={0.5}
-                          defaultValue={existingSet?.weightKg ?? se.plannedWeightKg ?? 0}
-                          className="h-9 text-center font-bold bg-background border-border text-sm"
-                          disabled={isLogged || !isActive}
-                          id={`weight-${se.exerciseId}-${setNumber}`}
-                          data-testid={`input-weight-${se.exerciseId}-${setNumber}`}
-                        />
-                      </div>
-                      <div>
-                        <Input
-                          type="number"
-                          min={0}
-                          defaultValue={existingSet?.reps ?? se.plannedReps ?? 0}
-                          className="h-9 text-center font-bold bg-background border-border text-sm"
-                          disabled={isLogged || !isActive}
-                          id={`reps-${se.exerciseId}-${setNumber}`}
-                          data-testid={`input-reps-${se.exerciseId}-${setNumber}`}
-                        />
-                      </div>
-                      <div>
-                        {isLogged ? (
-                          <div className="flex justify-center text-primary">
-                            <Check className="w-5 h-5 stroke-[3]" />
-                          </div>
-                        ) : isActive ? (
-                          <Button
-                            size="icon"
-                            variant="secondary"
-                            className="w-full h-9 hover:bg-primary hover:text-primary-foreground transition-colors"
-                            disabled={isPendingLog}
-                            onClick={() => {
-                              const w = parseFloat((document.getElementById(`weight-${se.exerciseId}-${setNumber}`) as HTMLInputElement)?.value || "0") || 0;
-                              const r = parseInt((document.getElementById(`reps-${se.exerciseId}-${setNumber}`) as HTMLInputElement)?.value || "0") || 0;
-                              handleLogSet(se.exerciseId, setNumber, r, w, se.restSeconds || se.exercise.defaultRestSeconds || 60, se.exercise.name, se.exercise.categoryName || "", se.exercise.isCompound || false);
-                            }}
-                            data-testid={`button-log-set-${se.exerciseId}-${setNumber}`}
-                          >
-                            {isPendingLog ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
-                          </Button>
-                        ) : (
-                          <div className="flex justify-center text-muted-foreground text-sm">—</div>
-                        )}
-                      </div>
-                      <div>
-                        {isLogged && isActive ? (
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            className="w-full h-9 text-muted-foreground hover:text-destructive"
-                            disabled={isPendingDel}
-                            onClick={() => handleDeleteSet(se.exerciseId, setNumber)}
-                            data-testid={`button-undo-set-${se.exerciseId}-${setNumber}`}
-                          >
-                            {isPendingDel ? <Loader2 className="w-3 h-3 animate-spin" /> : <X className="w-4 h-4" />}
-                          </Button>
-                        ) : <div />}
-                      </div>
-                    </div>
-                  );
-                })}
-
+                {/* ── Active session view: planned sets grid ── */}
                 {isActive && (
-                  <div className="flex items-center justify-between pt-1 border-t border-card-border mt-2">
-                    <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
-                      {se.plannedSets} set{se.plannedSets !== 1 ? 's' : ''} planned
-                    </span>
-                    <div className="flex gap-2">
-                      <Button
-                        variant="outline"
-                        size="icon"
-                        className="h-7 w-7"
-                        disabled={se.plannedSets <= loggedCount || se.plannedSets <= 1}
-                        onClick={() => handleChangePlannedSets(se.exerciseId, se.plannedSets, -1, loggedCount)}
-                        data-testid={`button-sets-minus-${se.exerciseId}`}
-                      >
-                        <Minus className="w-3 h-3" />
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="icon"
-                        className="h-7 w-7"
-                        onClick={() => handleChangePlannedSets(se.exerciseId, se.plannedSets, +1, loggedCount)}
-                        data-testid={`button-sets-plus-${se.exerciseId}`}
-                      >
-                        <Plus className="w-3 h-3" />
-                      </Button>
+                  <>
+                    <div className="grid grid-cols-[1.5rem_1fr_1fr_2.5rem_2.5rem] gap-2 text-xs font-bold text-muted-foreground uppercase tracking-wider text-center">
+                      <div>#</div>
+                      <div>Kg</div>
+                      <div>Reps</div>
+                      <div></div>
+                      <div></div>
                     </div>
-                  </div>
+
+                    {Array.from({ length: se.plannedSets }).map((_, i) => {
+                      const setNumber = i + 1;
+                      const existingSet = se.sets.find(s => s.setNumber === setNumber);
+                      const isLogged = !!existingSet;
+                      const logKey = `log-${se.exerciseId}-${setNumber}`;
+                      const delKey = `del-${se.exerciseId}-${setNumber}`;
+                      const isPendingLog = pendingSetOps.has(logKey);
+                      const isPendingDel = pendingSetOps.has(delKey);
+
+                      return (
+                        <div
+                          key={setNumber}
+                          className={`grid grid-cols-[1.5rem_1fr_1fr_2.5rem_2.5rem] gap-2 items-center text-center p-2 rounded-lg transition-colors ${isLogged ? 'bg-primary/10' : 'bg-muted/10'}`}
+                          data-testid={`row-set-${se.exerciseId}-${setNumber}`}
+                        >
+                          <div className="font-bold text-sm">{setNumber}</div>
+                          <div>
+                            <Input
+                              type="number"
+                              min={0}
+                              step={0.5}
+                              defaultValue={existingSet?.weightKg ?? se.plannedWeightKg ?? 0}
+                              className="h-9 text-center font-bold bg-background border-border text-sm"
+                              disabled={isLogged}
+                              id={`weight-${se.exerciseId}-${setNumber}`}
+                              data-testid={`input-weight-${se.exerciseId}-${setNumber}`}
+                            />
+                          </div>
+                          <div>
+                            <Input
+                              type="number"
+                              min={0}
+                              defaultValue={existingSet?.reps ?? se.plannedReps ?? 0}
+                              className="h-9 text-center font-bold bg-background border-border text-sm"
+                              disabled={isLogged}
+                              id={`reps-${se.exerciseId}-${setNumber}`}
+                              data-testid={`input-reps-${se.exerciseId}-${setNumber}`}
+                            />
+                          </div>
+                          <div>
+                            {isLogged ? (
+                              <div className="flex justify-center text-primary">
+                                <Check className="w-5 h-5 stroke-[3]" />
+                              </div>
+                            ) : (
+                              <Button
+                                size="icon"
+                                variant="secondary"
+                                className="w-full h-9 hover:bg-primary hover:text-primary-foreground transition-colors"
+                                disabled={isPendingLog}
+                                onClick={() => {
+                                  const w = parseFloat((document.getElementById(`weight-${se.exerciseId}-${setNumber}`) as HTMLInputElement)?.value || "0") || 0;
+                                  const r = parseInt((document.getElementById(`reps-${se.exerciseId}-${setNumber}`) as HTMLInputElement)?.value || "0") || 0;
+                                  handleLogSet(se.exerciseId, setNumber, r, w, se.restSeconds || se.exercise.defaultRestSeconds || 60, se.exercise.name, se.exercise.categoryName || "", se.exercise.isCompound || false);
+                                }}
+                                data-testid={`button-log-set-${se.exerciseId}-${setNumber}`}
+                              >
+                                {isPendingLog ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+                              </Button>
+                            )}
+                          </div>
+                          <div>
+                            {isLogged ? (
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                className="w-full h-9 text-muted-foreground hover:text-destructive"
+                                disabled={isPendingDel}
+                                onClick={() => handleDeleteSet(se.exerciseId, setNumber)}
+                                data-testid={`button-undo-set-${se.exerciseId}-${setNumber}`}
+                              >
+                                {isPendingDel ? <Loader2 className="w-3 h-3 animate-spin" /> : <X className="w-4 h-4" />}
+                              </Button>
+                            ) : <div />}
+                          </div>
+                        </div>
+                      );
+                    })}
+
+                    <div className="flex items-center justify-between pt-1 border-t border-card-border mt-2">
+                      <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
+                        {se.plannedSets} set{se.plannedSets !== 1 ? 's' : ''} planned
+                      </span>
+                      <div className="flex gap-2">
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          className="h-7 w-7"
+                          disabled={se.plannedSets <= loggedCount || se.plannedSets <= 1}
+                          onClick={() => handleChangePlannedSets(se.exerciseId, se.plannedSets, -1, loggedCount)}
+                          data-testid={`button-sets-minus-${se.exerciseId}`}
+                        >
+                          <Minus className="w-3 h-3" />
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          className="h-7 w-7"
+                          onClick={() => handleChangePlannedSets(se.exerciseId, se.plannedSets, +1, loggedCount)}
+                          data-testid={`button-sets-plus-${se.exerciseId}`}
+                        >
+                          <Plus className="w-3 h-3" />
+                        </Button>
+                      </div>
+                    </div>
+                  </>
                 )}
               </div>}
             </Card>

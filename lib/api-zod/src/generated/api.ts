@@ -441,6 +441,18 @@ export const GetSessionResponse = zod.object({
 
 
 /**
+ * @summary Delete a workout session
+ */
+export const DeleteSessionParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const DeleteSessionResponse = zod.object({
+  "success": zod.boolean()
+})
+
+
+/**
  * @summary Update a session (complete it, add notes)
  */
 export const UpdateSessionParams = zod.object({
