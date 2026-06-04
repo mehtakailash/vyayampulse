@@ -17,20 +17,22 @@ export default function HistoryScreen() {
 
   const insets = useSafeAreaInsets();
   const s = makeStyles(colors);
-  const completed = (sessions ?? []).filter(s => s.completedAt);
+  const allSessions = sessions ?? [];
+  const activeSessions = allSessions.filter(s => !s.completedAt);
+  const completed = allSessions.filter(s => s.completedAt);
 
   return (
     <View style={[s.safeArea, { paddingTop: insets.top }]}>
       <View style={s.header}>
         <Text style={s.title}>History</Text>
-        <Text style={s.count}>{completed.length} sessions</Text>
+        <Text style={s.count}>{allSessions.length} sessions</Text>
       </View>
 
       {isLoading ? (
         <ActivityIndicator color={colors.primary} style={{ marginTop: 40 }} />
       ) : (
         <FlatList
-          data={completed}
+          data={[...activeSessions, ...completed]}
           keyExtractor={item => item.id}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ paddingBottom: Platform.OS === "web" ? 114 : 90, paddingHorizontal: 16 }}
@@ -38,23 +40,25 @@ export default function HistoryScreen() {
           ListEmptyComponent={
             <View style={s.empty}>
               <Ionicons name="time-outline" size={48} color={colors.muted} />
-              <Text style={s.emptyText}>No completed workouts yet</Text>
+              <Text style={s.emptyText}>No sessions yet</Text>
             </View>
           }
           renderItem={({ item }) => {
+            const isActive = !item.completedAt;
             const cats = [...new Set((item.exercises ?? []).map(e => e.exercise.categoryName).filter(Boolean))];
             const name = (!item.name || item.name === "Empty Session")
               ? format(new Date(item.startedAt), "EEE, MMM d")
               : item.name;
             return (
               <TouchableOpacity
-                style={s.card}
+                style={[s.card, isActive && s.activeCard]}
                 onPress={() => router.push(`/session/${item.id}`)}
                 activeOpacity={0.75}
               >
                 <View style={{ flex: 1 }}>
                   <Text style={s.cardDate}>{format(new Date(item.startedAt), "EEEE, MMM d")}</Text>
                   <Text style={s.cardName}>{name}</Text>
+                  {isActive && <Text style={s.activeLabel}>IN PROGRESS</Text>}
                   {cats.length > 0 && (
                     <View style={s.badgeRow}>
                       {cats.slice(0, 4).map(cat => (
@@ -90,6 +94,8 @@ function makeStyles(colors: ReturnType<typeof import("@/hooks/useColors").useCol
     empty: { alignItems: "center", paddingTop: 80, gap: 12 },
     emptyText: { fontSize: 15, fontFamily: "Inter_500Medium", color: colors.mutedForeground },
     card: { backgroundColor: colors.card, borderRadius: colors.radius, borderWidth: 1, borderColor: colors.border, padding: 16, marginBottom: 10, flexDirection: "row", alignItems: "center", gap: 12 },
+    activeCard: { borderColor: "#f59e0b40", backgroundColor: "#f59e0b08" },
+    activeLabel: { fontSize: 10, fontFamily: "Inter_700Bold", color: "#f59e0b", letterSpacing: 2, marginTop: 3 },
     cardDate: { fontSize: 11, fontFamily: "Inter_600SemiBold", color: colors.mutedForeground, textTransform: "uppercase" },
     cardName: { fontSize: 16, fontFamily: "Inter_700Bold", color: colors.foreground, marginTop: 2 },
     badgeRow: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 8 },
