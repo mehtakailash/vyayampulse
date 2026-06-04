@@ -27,7 +27,7 @@ export default function HomeScreen() {
     router.push("/new-workout");
   };
 
-  const topPad = Platform.OS === "web" ? 67 : insets.top;
+  const topPad = Platform.OS === "web" ? 67 : insets.top + 20;
   const bottomPad = Platform.OS === "web" ? 34 : 0;
 
   const s = makeStyles(colors);
@@ -139,8 +139,8 @@ function makeStyles(colors: ReturnType<typeof import("@/hooks/useColors").useCol
     statCard: { backgroundColor: colors.card, borderRadius: colors.radius, borderWidth: 1, borderColor: colors.border, padding: 16, alignItems: "center", gap: 4 },
     statNum: { fontSize: 28, fontFamily: "Inter_700Bold", color: colors.foreground },
     statLabel: { fontSize: 10, fontFamily: "Inter_700Bold", color: colors.mutedForeground, letterSpacing: 1.5, textTransform: "uppercase" },
-    ctaButton: { backgroundColor: colors.primary, borderRadius: colors.radius, height: 56, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, marginBottom: 28 },
-    ctaText: { fontSize: 13, fontFamily: "Inter_700Bold", color: colors.primaryForeground, letterSpacing: 1.5 },
+    ctaButton: { backgroundColor: colors.primary, borderRadius: colors.radius, height: 56, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, marginBottom: 28, paddingHorizontal: 12 },
+    ctaText: { fontSize: 12, fontFamily: "Inter_700Bold", color: colors.primaryForeground, letterSpacing: 1, flexShrink: 1 },
     sectionTitle: { fontSize: 12, fontFamily: "Inter_700Bold", color: colors.mutedForeground, letterSpacing: 2, textTransform: "uppercase", marginBottom: 12 },
     emptyCard: { backgroundColor: colors.card, borderRadius: colors.radius, borderWidth: 1, borderColor: colors.border, borderStyle: "dashed", padding: 32, alignItems: "center", gap: 8 },
     emptyText: { fontSize: 15, fontFamily: "Inter_600SemiBold", color: colors.mutedForeground },
