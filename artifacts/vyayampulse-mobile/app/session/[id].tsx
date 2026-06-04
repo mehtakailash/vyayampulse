@@ -1,0 +1,471 @@
+import React, { useState, useEffect } from "react";
+import {
+  View, Text, StyleSheet, ScrollView, TouchableOpacity,
+  TextInput, ActivityIndicator, Alert, Modal, FlatList, Platform,
+} from "react-native";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import * as Haptics from "expo-haptics";
+import {
+  useGetSession, useUpdateSession, useLogSet, useGetAiRestSuggestion,
+  useAddExerciseToSession, useRemoveExerciseFromSession,
+  useListExercises, useListSessions,
+  getGetSessionQueryKey, getListSessionsQueryKey,
+  addExerciseToSession,
+} from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { format } from "date-fns";
+import { useColors } from "@/hooks/useColors";
+
+export default function SessionDetailScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const colors = useColors();
+  const router = useRouter();
+  const navigation = useNavigation();
+  const queryClient = useQueryClient();
+  const insets = useSafeAreaInsets();
+
+  const { data: session, isLoading } = useGetSession(id!, { query: { enabled: !!id } });
+  const updateSession = useUpdateSession();
+  const logSetMutation = useLogSet();
+  const getAiRest = useGetAiRestSuggestion();
+  const addExercise = useAddExerciseToSession();
+  const removeExercise = useRemoveExerciseFromSession();
+  const deleteSessionMutation = useDeleteSession();
+  const { data: allExercises } = useListExercises();
+  const { data: allSessions } = useListSessions();
+
+  const [restRemaining, setRestRemaining] = useState(0);
+  const [aiSuggestion, setAiSuggestion] = useState<string | null>(null);
+  const [openExerciseId, setOpenExerciseId] = useState<string | null>(null);
+  const [addModalOpen, setAddModalOpen] = useState(false);
+  const [addTab, setAddTab] = useState<"library" | "history">("library");
+  const [expandedPast, setExpandedPast] = useState<string | null>(null);
+  const [setInputs, setSetInputs] = useState<Record<string, { weight: string; reps: string }>>({});
+
+  useEffect(() => {
+    if (restRemaining <= 0) return;
+    const t = setInterval(() => setRestRemaining(r => Math.max(0, r - 1)), 1000);
+    return () => clearInterval(t);
+  }, [restRemaining]);
+
+  const isActive = session && !session.completedAt;
+  const pastSessions = (allSessions ?? []).filter(s => s.completedAt && s.id !== id);
+
+  const getInput = (exerciseId: string, setNumber: number) => {
+    const key = `${exerciseId}-${setNumber}`;
+    return setInputs[key] ?? { weight: "0", reps: "0" };
+  };
+  const setInput = (exerciseId: string, setNumber: number, field: "weight" | "reps", value: string) => {
+    const key = `${exerciseId}-${setNumber}`;
+    setSetInputs(prev => ({ ...prev, [key]: { ...getInput(exerciseId, setNumber), [field]: value } }));
+  };
+
+  const handleFinish = () => {
+    Alert.alert("Finish Workout?", "This will mark the session as complete.", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Finish", style: "default", onPress: () => {
+          updateSession.mutate({ id: id!, data: { completedAt: new Date().toISOString() } }, {
+            onSuccess: () => {
+              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+              queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey(id!) });
+              queryClient.invalidateQueries({ queryKey: getListSessionsQueryKey() });
+              router.back();
+            }
+          });
+        }
+      }
+    ]);
+  };
+
+  const handleLogSet = (exerciseId: string, setNumber: number, defaultRest: number, exerciseName: string, category: string, isCompound: boolean) => {
+    const inp = getInput(exerciseId, setNumber);
+    const reps = parseInt(inp.reps) || 0;
+    const weightKg = parseFloat(inp.weight) || 0;
+    if (reps <= 0) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    logSetMutation.mutate(
+      { id: id!, exerciseId, data: { setNumber, reps, weightKg: weightKg || undefined, restSeconds: defaultRest } },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey(id!) });
+          setRestRemaining(defaultRest);
+          getAiRest.mutate({ data: { exerciseName, exerciseCategory: category, setsCompleted: setNumber, totalSets: 5, lastSetReps: reps, isCompound } }, {
+            onSuccess: res => {
+              if (res.suggestedRestSeconds) {
+                setRestRemaining(res.suggestedRestSeconds);
+                setAiSuggestion(res.reason ?? null);
+              }
+            }
+          });
+        }
+      }
+    );
+  };
+
+  const handleAddFromLibrary = (exId: string, sets: number, reps: number, rest: number) => {
+    addExercise.mutate(
+      { id: id!, data: { exerciseId: exId, plannedSets: sets, plannedReps: reps, restSeconds: rest } },
+      { onSuccess: () => queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey(id!) }) }
+    );
+  };
+
+  const handleCopyAll = async (exercises: any[]) => {
+    const addedIds = new Set((session?.exercises ?? []).map(e => e.exercise.id));
+    for (const pe of exercises) {
+      if (!addedIds.has(pe.exercise.id)) {
+        await addExerciseToSession(id!, {
+          exerciseId: pe.exercise.id,
+          plannedSets: pe.plannedSets || pe.exercise.defaultSets,
+          plannedReps: pe.plannedReps || pe.exercise.defaultReps,
+          restSeconds: pe.restSeconds || pe.exercise.defaultRestSeconds,
+        }).catch(() => {});
+      }
+    }
+    queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey(id!) });
+    setAddModalOpen(false);
+  };
+
+  const s = makeStyles(colors);
+  const bottomPad = Platform.OS === "web" ? 34 : insets.bottom;
+
+  if (isLoading || !session) {
+    return <View style={s.center}><ActivityIndicator color={colors.primary} /></View>;
+  }
+
+  const sessionName = (!session.name || session.name === "Empty Session")
+    ? format(new Date(session.startedAt), "EEE, MMM d")
+    : session.name;
+  const addedIds = new Set(session.exercises.map(e => e.exercise.id));
+
+  return (
+    <View style={[s.container, { paddingBottom: bottomPad }]}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 16, paddingBottom: 120 }}>
+        {/* Session info */}
+        <View style={s.sessionHeader}>
+          <Text style={s.sessionName}>{sessionName}</Text>
+          <View style={s.badgeRow}>
+            {[...new Set((session.exercises).map(e => e.exercise.categoryName).filter(Boolean))].map(cat => (
+              <View key={cat} style={s.badge}><Text style={s.badgeText}>{cat}</Text></View>
+            ))}
+          </View>
+          {session.completedAt && <Text style={s.completedLabel}>COMPLETED</Text>}
+        </View>
+
+        {/* Rest timer */}
+        {restRemaining > 0 && (
+          <View style={s.timerCard}>
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+              <Text style={s.timerLabel}>REST TIMER</Text>
+              <TouchableOpacity onPress={() => setRestRemaining(0)}>
+                <Text style={s.skipText}>SKIP</Text>
+              </TouchableOpacity>
+            </View>
+            <Text style={s.timerNum}>
+              {Math.floor(restRemaining / 60)}:{(restRemaining % 60).toString().padStart(2, "0")}
+            </Text>
+            <View style={{ flexDirection: "row", gap: 12 }}>
+              <TouchableOpacity style={s.timerBtn} onPress={() => setRestRemaining(r => Math.max(0, r - 15))}>
+                <Ionicons name="remove" size={20} color={colors.primaryForeground} />
+              </TouchableOpacity>
+              <TouchableOpacity style={s.timerBtn} onPress={() => setRestRemaining(r => r + 15)}>
+                <Ionicons name="add" size={20} color={colors.primaryForeground} />
+              </TouchableOpacity>
+            </View>
+            {aiSuggestion && (
+              <Text style={s.aiText}>✦ {aiSuggestion}</Text>
+            )}
+          </View>
+        )}
+
+        {/* Exercises */}
+        {session.exercises.map(se => {
+          const isOpen = openExerciseId === se.exerciseId;
+          const loggedCount = se.sets.length;
+          return (
+            <View key={se.exerciseId} style={s.exerciseCard}>
+              <TouchableOpacity
+                style={s.exerciseHeader}
+                onPress={() => setOpenExerciseId(isOpen ? null : se.exerciseId)}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={s.exerciseName}>{se.exercise.name}</Text>
+                  <Text style={s.exerciseMeta}>
+                    {se.exercise.categoryName} ·{" "}
+                    {loggedCount > 0 ? `${loggedCount}/${se.plannedSets} sets` : `${se.plannedSets} sets planned`}
+                  </Text>
+                </View>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                  {isActive && (
+                    <TouchableOpacity
+                      onPress={() => {
+                        removeExercise.mutate({ id: id!, exerciseId: se.exerciseId }, {
+                          onSuccess: () => queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey(id!) })
+                        });
+                      }}
+                    >
+                      <Ionicons name="trash-outline" size={18} color={colors.muted} />
+                    </TouchableOpacity>
+                  )}
+                  <Ionicons name={isOpen ? "chevron-up" : "chevron-down"} size={20} color={colors.muted} />
+                </View>
+              </TouchableOpacity>
+
+              {isOpen && isActive && (
+                <View style={s.setsContainer}>
+                  {/* Column headers */}
+                  <View style={s.setRow}>
+                    <Text style={[s.colHeader, { width: 24 }]}>#</Text>
+                    <Text style={[s.colHeader, { flex: 1 }]}>KG</Text>
+                    <Text style={[s.colHeader, { flex: 1 }]}>REPS</Text>
+                    <View style={{ width: 44 }} />
+                  </View>
+                  {Array.from({ length: se.plannedSets }).map((_, i) => {
+                    const setNumber = i + 1;
+                    const existing = se.sets.find(s => s.setNumber === setNumber);
+                    const isLogged = !!existing;
+                    const inp = getInput(se.exerciseId, setNumber);
+                    return (
+                      <View key={setNumber} style={[s.setRow, isLogged && s.setRowLogged]}>
+                        <Text style={[s.setNum, { width: 24 }]}>{setNumber}</Text>
+                        <TextInput
+                          style={[s.setInput, { flex: 1 }]}
+                          keyboardType="decimal-pad"
+                          value={isLogged ? String(existing?.weightKg ?? 0) : inp.weight}
+                          onChangeText={v => setInput(se.exerciseId, setNumber, "weight", v)}
+                          editable={!isLogged}
+                          placeholderTextColor={colors.mutedForeground}
+                        />
+                        <TextInput
+                          style={[s.setInput, { flex: 1 }]}
+                          keyboardType="number-pad"
+                          value={isLogged ? String(existing?.reps ?? 0) : inp.reps}
+                          onChangeText={v => setInput(se.exerciseId, setNumber, "reps", v)}
+                          editable={!isLogged}
+                          placeholderTextColor={colors.mutedForeground}
+                        />
+                        <TouchableOpacity
+                          style={[s.logBtn, isLogged && s.logBtnDone, { width: 44 }]}
+                          onPress={() => !isLogged && handleLogSet(
+                            se.exerciseId, setNumber,
+                            se.restSeconds || se.exercise.defaultRestSeconds || 60,
+                            se.exercise.name, se.exercise.categoryName ?? "", se.exercise.isCompound
+                          )}
+                          disabled={isLogged}
+                        >
+                          <Ionicons name="checkmark" size={18} color={isLogged ? colors.primary : colors.mutedForeground} />
+                        </TouchableOpacity>
+                      </View>
+                    );
+                  })}
+                </View>
+              )}
+
+              {isOpen && !isActive && (
+                <View style={s.setsContainer}>
+                  {se.sets.length === 0
+                    ? <Text style={s.noSetsText}>No sets logged</Text>
+                    : se.sets.map(sl => (
+                      <View key={sl.setNumber} style={[s.setRow, s.setRowLogged]}>
+                        <Text style={[s.setNum, { width: 24 }]}>{sl.setNumber}</Text>
+                        <Text style={[s.setVal, { flex: 1 }]}>{sl.weightKg ?? 0} kg</Text>
+                        <Text style={[s.setVal, { flex: 1 }]}>{sl.reps} reps</Text>
+                        <View style={{ width: 44 }} />
+                      </View>
+                    ))
+                  }
+                </View>
+              )}
+            </View>
+          );
+        })}
+
+        {/* Add exercise button (active only) */}
+        {isActive && (
+          <TouchableOpacity style={s.addExBtn} onPress={() => setAddModalOpen(true)}>
+            <Ionicons name="add" size={22} color={colors.mutedForeground} />
+            <Text style={s.addExText}>ADD EXERCISE</Text>
+          </TouchableOpacity>
+        )}
+      </ScrollView>
+
+      {/* Finish button */}
+      {isActive && (
+        <View style={[s.footer, { paddingBottom: Math.max(bottomPad, 16) }]}>
+          <TouchableOpacity style={s.finishBtn} onPress={handleFinish}>
+            <Text style={s.finishText}>FINISH WORKOUT</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {/* Add Exercise Modal */}
+      <Modal visible={addModalOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setAddModalOpen(false)}>
+        <View style={[s.modal, { paddingTop: insets.top + 16 }]}>
+          <View style={s.modalBar}>
+            <Text style={s.modalTitle}>Add Exercise</Text>
+            <TouchableOpacity onPress={() => setAddModalOpen(false)}>
+              <Ionicons name="close" size={24} color={colors.foreground} />
+            </TouchableOpacity>
+          </View>
+          {/* Tabs */}
+          <View style={s.tabRow}>
+            <TouchableOpacity style={[s.tab, addTab === "library" && s.tabActive]} onPress={() => setAddTab("library")}>
+              <Text style={[s.tabText, addTab === "library" && s.tabTextActive]}>LIBRARY</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={[s.tab, addTab === "history" && s.tabActive]} onPress={() => setAddTab("history")}>
+              <Text style={[s.tabText, addTab === "history" && s.tabTextActive]}>PAST SESSION</Text>
+            </TouchableOpacity>
+          </View>
+
+          {addTab === "library" && (
+            <FlatList
+              data={allExercises ?? []}
+              keyExtractor={e => e.id}
+              contentContainerStyle={{ padding: 16, gap: 8, paddingBottom: 40 }}
+              renderItem={({ item }) => {
+                const alreadyAdded = addedIds.has(item.id);
+                return (
+                  <TouchableOpacity
+                    style={[s.exItem, alreadyAdded && s.exItemDone]}
+                    onPress={() => !alreadyAdded && handleAddFromLibrary(item.id, item.defaultSets, item.defaultReps, item.defaultRestSeconds)}
+                    disabled={alreadyAdded}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text style={s.exItemName}>{item.name}</Text>
+                      <Text style={s.exItemMeta}>{item.categoryName}</Text>
+                    </View>
+                    {alreadyAdded
+                      ? <Ionicons name="checkmark-circle" size={20} color={colors.primary} />
+                      : <Ionicons name="add-circle-outline" size={20} color={colors.mutedForeground} />}
+                  </TouchableOpacity>
+                );
+              }}
+            />
+          )}
+
+          {addTab === "history" && (
+            <FlatList
+              data={pastSessions}
+              keyExtractor={ps => ps.id}
+              contentContainerStyle={{ padding: 16, gap: 8, paddingBottom: 40 }}
+              ListEmptyComponent={
+                <View style={s.emptyCenter}>
+                  <Ionicons name="time-outline" size={40} color={colors.muted} />
+                  <Text style={s.emptyText}>No completed sessions yet</Text>
+                </View>
+              }
+              renderItem={({ item: ps }) => {
+                const isExpanded = expandedPast === ps.id;
+                const psName = (!ps.name || ps.name === "Empty Session")
+                  ? format(new Date(ps.startedAt), "EEE, MMM d")
+                  : ps.name;
+                const psExercises = ps.exercises ?? [];
+                const hasNew = psExercises.some((pe: any) => !addedIds.has(pe.exercise.id));
+                return (
+                  <View style={s.pastCard}>
+                    <TouchableOpacity style={s.pastHeader} onPress={() => setExpandedPast(isExpanded ? null : ps.id)}>
+                      <Text style={s.pastName}>{psName}</Text>
+                      <Ionicons name={isExpanded ? "chevron-up" : "chevron-down"} size={18} color={colors.muted} />
+                    </TouchableOpacity>
+                    {isExpanded && (
+                      <View style={{ borderTopWidth: 1, borderTopColor: colors.border }}>
+                        {hasNew && (
+                          <TouchableOpacity style={s.copyAllBtn} onPress={() => handleCopyAll(psExercises)}>
+                            <Ionicons name="copy-outline" size={16} color={colors.primaryForeground} />
+                            <Text style={s.copyAllText}>Copy All</Text>
+                          </TouchableOpacity>
+                        )}
+                        {psExercises.map((pe: any) => {
+                          const already = addedIds.has(pe.exercise.id);
+                          return (
+                            <TouchableOpacity
+                              key={pe.exercise.id}
+                              style={[s.pastExRow, already && s.exItemDone]}
+                              onPress={() => !already && handleAddFromLibrary(
+                                pe.exercise.id, pe.plannedSets || pe.exercise.defaultSets,
+                                pe.plannedReps || pe.exercise.defaultReps, pe.restSeconds || pe.exercise.defaultRestSeconds
+                              )}
+                              disabled={already}
+                            >
+                              <View style={{ flex: 1 }}>
+                                <Text style={s.exItemName}>{pe.exercise.name}</Text>
+                                <Text style={s.exItemMeta}>{pe.plannedSets} sets · {pe.plannedReps} reps</Text>
+                              </View>
+                              {already
+                                ? <Ionicons name="checkmark-circle" size={18} color={colors.primary} />
+                                : <Ionicons name="add-circle-outline" size={18} color={colors.mutedForeground} />}
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </View>
+                    )}
+                  </View>
+                );
+              }}
+            />
+          )}
+        </View>
+      </Modal>
+    </View>
+  );
+}
+
+function makeStyles(colors: ReturnType<typeof import("@/hooks/useColors").useColors>) {
+  return StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.background },
+    center: { flex: 1, backgroundColor: colors.background, alignItems: "center", justifyContent: "center" },
+    sessionHeader: { marginBottom: 16 },
+    sessionName: { fontSize: 24, fontFamily: "Inter_700Bold", color: colors.foreground, textTransform: "uppercase", letterSpacing: -0.5 },
+    completedLabel: { fontSize: 11, fontFamily: "Inter_700Bold", color: "#4ade80", letterSpacing: 2, marginTop: 4 },
+    badgeRow: { flexDirection: "row", flexWrap: "wrap", gap: 4, marginTop: 6 },
+    badge: { backgroundColor: colors.secondary, borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2 },
+    badgeText: { fontSize: 10, fontFamily: "Inter_700Bold", color: colors.mutedForeground, textTransform: "uppercase", letterSpacing: 0.8 },
+    timerCard: { backgroundColor: colors.primary, borderRadius: colors.radius, padding: 16, marginBottom: 16, gap: 8, alignItems: "center" },
+    timerLabel: { fontSize: 11, fontFamily: "Inter_700Bold", color: colors.primaryForeground, letterSpacing: 2, opacity: 0.7 },
+    timerNum: { fontSize: 52, fontFamily: "Inter_700Bold", color: colors.primaryForeground, letterSpacing: -2 },
+    timerBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: "rgba(0,0,0,0.15)", alignItems: "center", justifyContent: "center" },
+    skipText: { fontSize: 11, fontFamily: "Inter_700Bold", color: colors.primaryForeground, letterSpacing: 2, opacity: 0.7 },
+    aiText: { fontSize: 12, fontFamily: "Inter_400Regular", color: colors.primaryForeground, opacity: 0.85, textAlign: "center" },
+    exerciseCard: { backgroundColor: colors.card, borderRadius: colors.radius, borderWidth: 1, borderColor: colors.border, marginBottom: 10, overflow: "hidden" },
+    exerciseHeader: { flexDirection: "row", alignItems: "center", padding: 14, gap: 10 },
+    exerciseName: { fontSize: 15, fontFamily: "Inter_700Bold", color: colors.foreground, textTransform: "uppercase", letterSpacing: 0.3 },
+    exerciseMeta: { fontSize: 12, fontFamily: "Inter_400Regular", color: colors.mutedForeground, marginTop: 2 },
+    setsContainer: { borderTopWidth: 1, borderTopColor: colors.border, padding: 12, gap: 6 },
+    setRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 4, paddingHorizontal: 4, borderRadius: 6 },
+    setRowLogged: { backgroundColor: `${colors.primary}18` },
+    colHeader: { fontSize: 10, fontFamily: "Inter_700Bold", color: colors.mutedForeground, letterSpacing: 1.5, textAlign: "center" },
+    setNum: { fontSize: 13, fontFamily: "Inter_700Bold", color: colors.mutedForeground, textAlign: "center" },
+    setInput: { height: 38, backgroundColor: colors.background, borderRadius: 6, borderWidth: 1, borderColor: colors.border, textAlign: "center", fontFamily: "Inter_600SemiBold", fontSize: 14, color: colors.foreground },
+    setVal: { fontSize: 14, fontFamily: "Inter_600SemiBold", color: colors.foreground, textAlign: "center" },
+    logBtn: { height: 38, alignItems: "center", justifyContent: "center", borderRadius: 6, borderWidth: 1, borderColor: colors.border },
+    logBtnDone: { borderColor: `${colors.primary}40` },
+    noSetsText: { textAlign: "center", fontFamily: "Inter_400Regular", fontSize: 13, color: colors.mutedForeground, paddingVertical: 8 },
+    addExBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, height: 52, borderRadius: colors.radius, borderWidth: 1, borderColor: colors.border, borderStyle: "dashed", marginTop: 4 },
+    addExText: { fontFamily: "Inter_600SemiBold", fontSize: 13, color: colors.mutedForeground, letterSpacing: 2 },
+    footer: { position: "absolute", bottom: 0, left: 0, right: 0, paddingHorizontal: 16, paddingTop: 12, backgroundColor: colors.background, borderTopWidth: 1, borderTopColor: colors.border },
+    finishBtn: { backgroundColor: colors.destructive, borderRadius: colors.radius, height: 52, alignItems: "center", justifyContent: "center" },
+    finishText: { fontFamily: "Inter_700Bold", fontSize: 15, color: "#fff", letterSpacing: 2 },
+    modal: { flex: 1, backgroundColor: colors.background },
+    modalBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingBottom: 16 },
+    modalTitle: { fontSize: 20, fontFamily: "Inter_700Bold", color: colors.foreground, textTransform: "uppercase" },
+    tabRow: { flexDirection: "row", borderBottomWidth: 1, borderBottomColor: colors.border, paddingHorizontal: 16 },
+    tab: { paddingVertical: 12, marginRight: 24, borderBottomWidth: 2, borderBottomColor: "transparent" },
+    tabActive: { borderBottomColor: colors.primary },
+    tabText: { fontFamily: "Inter_700Bold", fontSize: 12, color: colors.mutedForeground, letterSpacing: 1.5 },
+    tabTextActive: { color: colors.primary },
+    exItem: { flexDirection: "row", alignItems: "center", backgroundColor: colors.card, borderRadius: colors.radius, borderWidth: 1, borderColor: colors.border, padding: 12, gap: 10 },
+    exItemDone: { opacity: 0.45 },
+    exItemName: { fontFamily: "Inter_700Bold", fontSize: 14, color: colors.foreground, textTransform: "uppercase" },
+    exItemMeta: { fontFamily: "Inter_400Regular", fontSize: 12, color: colors.mutedForeground, marginTop: 2 },
+    emptyCenter: { alignItems: "center", paddingTop: 60, gap: 12 },
+    emptyText: { fontFamily: "Inter_500Medium", fontSize: 14, color: colors.mutedForeground },
+    pastCard: { backgroundColor: colors.card, borderRadius: colors.radius, borderWidth: 1, borderColor: colors.border, overflow: "hidden" },
+    pastHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: 12 },
+    pastName: { fontFamily: "Inter_700Bold", fontSize: 14, color: colors.foreground, textTransform: "uppercase" },
+    copyAllBtn: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: colors.primary, padding: 10, justifyContent: "center" },
+    copyAllText: { fontFamily: "Inter_700Bold", fontSize: 12, color: colors.primaryForeground, letterSpacing: 1 },
+    pastExRow: { flexDirection: "row", alignItems: "center", padding: 12, borderTopWidth: 1, borderTopColor: colors.border, gap: 10 },
+  });
+}

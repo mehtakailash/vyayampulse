@@ -1,0 +1,156 @@
+import React from "react";
+import {
+  View, Text, StyleSheet, ScrollView, TouchableOpacity,
+  ActivityIndicator, RefreshControl, Platform,
+} from "react-native";
+import { useRouter } from "expo-router";
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import * as Haptics from "expo-haptics";
+import { useListSessions, useGetCurrentAuthUser } from "@workspace/api-client-react";
+import { format } from "date-fns";
+import { useColors } from "@/hooks/useColors";
+
+export default function HomeScreen() {
+  const colors = useColors();
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const { data: auth } = useGetCurrentAuthUser();
+  const { data: sessions, isLoading, refetch, isRefetching } = useListSessions();
+
+  const completedSessions = (sessions ?? []).filter(s => s.completedAt);
+  const recentSessions = completedSessions.slice(0, 5);
+  const isGuest = !auth?.user;
+
+  const handleStartWorkout = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    router.push("/new-workout");
+  };
+
+  const topPad = Platform.OS === "web" ? 67 : insets.top;
+  const bottomPad = Platform.OS === "web" ? 34 : 0;
+
+  const s = makeStyles(colors);
+
+  return (
+    <ScrollView
+      style={[s.container]}
+      contentContainerStyle={{ paddingTop: topPad + 16, paddingBottom: bottomPad + 100 }}
+      showsVerticalScrollIndicator={false}
+      refreshControl={
+        <RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={colors.primary} />
+      }
+    >
+      {/* Header */}
+      <View style={s.header}>
+        <View>
+          <Text style={s.brandText}>
+            Vyayam<Text style={{ color: colors.primary }}>Pulse</Text>
+          </Text>
+          <Text style={s.subText}>
+            {isGuest ? "GUEST MODE" : `WELCOME BACK, ${(auth?.user?.username ?? "").toUpperCase()}`}
+          </Text>
+        </View>
+        <View style={s.avatarBox}>
+          <Ionicons name="person" size={20} color={colors.mutedForeground} />
+        </View>
+      </View>
+
+      {/* Stats row */}
+      <View style={s.statsRow}>
+        <View style={[s.statCard, { flex: 1 }]}>
+          <Ionicons name="flame" size={28} color={colors.primary} />
+          <Text style={s.statNum}>0</Text>
+          <Text style={s.statLabel}>Day Streak</Text>
+        </View>
+        <View style={[s.statCard, { flex: 1 }]}>
+          <MaterialCommunityIcons name="dumbbell" size={28} color={colors.primary} />
+          <Text style={s.statNum}>{completedSessions.length}</Text>
+          <Text style={s.statLabel}>Workouts</Text>
+        </View>
+      </View>
+
+      {/* CTA */}
+      <TouchableOpacity style={s.ctaButton} onPress={handleStartWorkout} activeOpacity={0.8}>
+        <Ionicons name="add" size={24} color={colors.primaryForeground} />
+        <Text style={s.ctaText}>START NEW WORKOUT</Text>
+      </TouchableOpacity>
+
+      {/* Recent sessions */}
+      <Text style={s.sectionTitle}>Recent Sessions</Text>
+
+      {isLoading ? (
+        <ActivityIndicator color={colors.primary} style={{ marginTop: 24 }} />
+      ) : recentSessions.length === 0 ? (
+        <View style={s.emptyCard}>
+          <MaterialCommunityIcons name="dumbbell" size={40} color={colors.muted} />
+          <Text style={s.emptyText}>No sessions yet</Text>
+          <Text style={s.emptySubText}>Complete a workout and it'll appear here</Text>
+        </View>
+      ) : (
+        recentSessions.map(session => {
+          const cats = [...new Set((session.exercises ?? []).map(e => e.exercise.categoryName).filter(Boolean))];
+          const name = (!session.name || session.name === "Empty Session")
+            ? format(new Date(session.startedAt), "EEE, MMM d")
+            : session.name;
+          return (
+            <TouchableOpacity
+              key={session.id}
+              style={s.sessionCard}
+              onPress={() => router.push(`/session/${session.id}`)}
+              activeOpacity={0.75}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={s.sessionName}>{name}</Text>
+                {cats.length > 0 && (
+                  <View style={s.badgeRow}>
+                    {cats.slice(0, 3).map(cat => (
+                      <View key={cat} style={s.badge}>
+                        <Text style={s.badgeText}>{cat}</Text>
+                      </View>
+                    ))}
+                  </View>
+                )}
+              </View>
+              <View style={{ alignItems: "flex-end" }}>
+                <Text style={[s.statusText, { color: session.completedAt ? colors.primary : "#f59e0b" }]}>
+                  {session.completedAt ? "DONE" : "ACTIVE"}
+                </Text>
+                {session.totalDurationMinutes != null && (
+                  <Text style={s.durationText}>{session.totalDurationMinutes} min</Text>
+                )}
+              </View>
+            </TouchableOpacity>
+          );
+        })
+      )}
+    </ScrollView>
+  );
+}
+
+function makeStyles(colors: ReturnType<typeof import("@/hooks/useColors").useColors>) {
+  return StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.background, paddingHorizontal: 16 },
+    header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 24 },
+    brandText: { fontSize: 28, fontFamily: "Inter_700Bold", color: colors.foreground, letterSpacing: -0.5 },
+    subText: { fontSize: 11, fontFamily: "Inter_600SemiBold", color: colors.mutedForeground, letterSpacing: 1.5, marginTop: 2 },
+    avatarBox: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center" },
+    statsRow: { flexDirection: "row", gap: 12, marginBottom: 20 },
+    statCard: { backgroundColor: colors.card, borderRadius: colors.radius, borderWidth: 1, borderColor: colors.border, padding: 16, alignItems: "center", gap: 4 },
+    statNum: { fontSize: 28, fontFamily: "Inter_700Bold", color: colors.foreground },
+    statLabel: { fontSize: 10, fontFamily: "Inter_700Bold", color: colors.mutedForeground, letterSpacing: 1.5, textTransform: "uppercase" },
+    ctaButton: { backgroundColor: colors.primary, borderRadius: colors.radius, height: 56, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginBottom: 28 },
+    ctaText: { fontSize: 15, fontFamily: "Inter_700Bold", color: colors.primaryForeground, letterSpacing: 2 },
+    sectionTitle: { fontSize: 12, fontFamily: "Inter_700Bold", color: colors.mutedForeground, letterSpacing: 2, textTransform: "uppercase", marginBottom: 12 },
+    emptyCard: { backgroundColor: colors.card, borderRadius: colors.radius, borderWidth: 1, borderColor: colors.border, borderStyle: "dashed", padding: 32, alignItems: "center", gap: 8 },
+    emptyText: { fontSize: 15, fontFamily: "Inter_600SemiBold", color: colors.mutedForeground },
+    emptySubText: { fontSize: 13, fontFamily: "Inter_400Regular", color: colors.muted, textAlign: "center" },
+    sessionCard: { backgroundColor: colors.card, borderRadius: colors.radius, borderWidth: 1, borderColor: colors.border, padding: 16, flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 10 },
+    sessionName: { fontSize: 15, fontFamily: "Inter_700Bold", color: colors.foreground, textTransform: "uppercase", letterSpacing: 0.5 },
+    badgeRow: { flexDirection: "row", flexWrap: "wrap", gap: 4, marginTop: 6 },
+    badge: { backgroundColor: colors.secondary, borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2 },
+    badgeText: { fontSize: 10, fontFamily: "Inter_700Bold", color: colors.mutedForeground, letterSpacing: 0.8, textTransform: "uppercase" },
+    statusText: { fontSize: 11, fontFamily: "Inter_700Bold", letterSpacing: 1 },
+    durationText: { fontSize: 14, fontFamily: "Inter_700Bold", color: colors.foreground, marginTop: 2 },
+  });
+}

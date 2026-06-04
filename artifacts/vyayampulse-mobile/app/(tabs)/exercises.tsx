@@ -1,0 +1,134 @@
+import React, { useState } from "react";
+import {
+  View, Text, StyleSheet, FlatList, TouchableOpacity,
+  ActivityIndicator, TextInput, Platform,
+} from "react-native";
+import { useRouter } from "expo-router";
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useListExercises, useListExerciseCategories } from "@workspace/api-client-react";
+import { useColors } from "@/hooks/useColors";
+
+export default function ExercisesScreen() {
+  const colors = useColors();
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const [search, setSearch] = useState("");
+  const [category, setCategory] = useState<string | null>(null);
+
+  const { data: categories } = useListExerciseCategories();
+  const { data: exercises, isLoading } = useListExercises(
+    category ? { category } : undefined
+  );
+
+  const filtered = (exercises ?? []).filter(e =>
+    !search || e.name.toLowerCase().includes(search.toLowerCase())
+  );
+
+  const topPad = Platform.OS === "web" ? 67 : insets.top;
+  const s = makeStyles(colors);
+
+  return (
+    <View style={[s.container, { paddingTop: topPad }]}>
+      <Text style={s.title}>Exercises</Text>
+
+      {/* Search */}
+      <View style={s.searchBox}>
+        <Ionicons name="search" size={16} color={colors.mutedForeground} />
+        <TextInput
+          style={s.searchInput}
+          placeholder="Search exercises..."
+          placeholderTextColor={colors.mutedForeground}
+          value={search}
+          onChangeText={setSearch}
+        />
+        {search.length > 0 && (
+          <TouchableOpacity onPress={() => setSearch("")}>
+            <Ionicons name="close-circle" size={16} color={colors.mutedForeground} />
+          </TouchableOpacity>
+        )}
+      </View>
+
+      {/* Category pills */}
+      <FlatList
+        horizontal
+        data={[null, ...(categories ?? [])]}
+        keyExtractor={item => item?.id ?? "__all__"}
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ paddingHorizontal: 16, gap: 8, paddingBottom: 12 }}
+        renderItem={({ item }) => {
+          const isActive = category === (item?.id ?? null);
+          return (
+            <TouchableOpacity
+              style={[s.pill, isActive && s.pillActive]}
+              onPress={() => setCategory(item?.id ?? null)}
+            >
+              <Text style={[s.pillText, isActive && s.pillTextActive]}>
+                {item?.name ?? "All"}
+              </Text>
+            </TouchableOpacity>
+          );
+        }}
+      />
+
+      {isLoading ? (
+        <ActivityIndicator color={colors.primary} style={{ marginTop: 32 }} />
+      ) : (
+        <FlatList
+          data={filtered}
+          keyExtractor={item => item.id}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: Platform.OS === "web" ? 114 : 90 }}
+          ListEmptyComponent={
+            <View style={s.empty}>
+              <MaterialCommunityIcons name="dumbbell" size={40} color={colors.muted} />
+              <Text style={s.emptyText}>No exercises found</Text>
+            </View>
+          }
+          renderItem={({ item }) => (
+            <TouchableOpacity
+              style={s.card}
+              onPress={() => router.push(`/exercise/${item.id}`)}
+              activeOpacity={0.75}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={s.cardName}>{item.name}</Text>
+                <Text style={s.cardMeta}>
+                  {item.categoryName} · {item.equipment} · {item.difficulty}
+                </Text>
+              </View>
+              <View style={{ alignItems: "flex-end", gap: 4 }}>
+                {item.isCompound && (
+                  <View style={s.compoundBadge}>
+                    <Text style={s.compoundText}>Compound</Text>
+                  </View>
+                )}
+                <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+              </View>
+            </TouchableOpacity>
+          )}
+        />
+      )}
+    </View>
+  );
+}
+
+function makeStyles(colors: ReturnType<typeof import("@/hooks/useColors").useColors>) {
+  return StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.background },
+    title: { fontSize: 28, fontFamily: "Inter_700Bold", color: colors.foreground, letterSpacing: -0.5, paddingHorizontal: 16, marginBottom: 12 },
+    searchBox: { flexDirection: "row", alignItems: "center", backgroundColor: colors.card, borderRadius: colors.radius, borderWidth: 1, borderColor: colors.border, marginHorizontal: 16, marginBottom: 12, paddingHorizontal: 12, gap: 8, height: 44 },
+    searchInput: { flex: 1, fontFamily: "Inter_400Regular", fontSize: 14, color: colors.foreground },
+    pill: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
+    pillActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+    pillText: { fontFamily: "Inter_600SemiBold", fontSize: 12, color: colors.mutedForeground, textTransform: "uppercase", letterSpacing: 0.8 },
+    pillTextActive: { color: colors.primaryForeground },
+    empty: { alignItems: "center", paddingTop: 60, gap: 12 },
+    emptyText: { fontSize: 15, fontFamily: "Inter_500Medium", color: colors.mutedForeground },
+    card: { backgroundColor: colors.card, borderRadius: colors.radius, borderWidth: 1, borderColor: colors.border, padding: 14, marginBottom: 8, flexDirection: "row", alignItems: "center", gap: 12 },
+    cardName: { fontSize: 15, fontFamily: "Inter_700Bold", color: colors.foreground, textTransform: "uppercase", letterSpacing: 0.3 },
+    cardMeta: { fontSize: 12, fontFamily: "Inter_400Regular", color: colors.mutedForeground, marginTop: 3, textTransform: "capitalize" },
+    compoundBadge: { backgroundColor: colors.secondary, borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2 },
+    compoundText: { fontSize: 9, fontFamily: "Inter_700Bold", color: colors.mutedForeground, textTransform: "uppercase", letterSpacing: 1 },
+  });
+}
