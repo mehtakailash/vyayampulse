@@ -98,6 +98,12 @@ def init_db():
             conn.commit()
         except Exception:
             pass  # Column already exists
+        # Migration: add last_seen_at for online-presence tracking
+        try:
+            conn.execute("ALTER TABLE users ADD COLUMN last_seen_at TEXT")
+            conn.commit()
+        except Exception:
+            pass  # Column already exists
     finally:
         conn.close()
 

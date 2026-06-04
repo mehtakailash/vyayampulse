@@ -666,8 +666,10 @@ components:
 
     AdminStats:
       type: object
-      required: [activeUsers, newUsers, totalUsers]
+      required: [onlineNow, activeUsers, newUsers, totalUsers]
       properties:
+        onlineNow:
+          type: integer
         activeUsers:
           $ref: "#/components/schemas/UserActivityWindow"
         newUsers:

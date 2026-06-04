@@ -37,6 +37,7 @@ export interface UserActivityWindow {
 }
 
 export interface AdminStats {
+  onlineNow: number;
   activeUsers: UserActivityWindow;
   newUsers: UserActivityWindow;
   totalUsers: number;

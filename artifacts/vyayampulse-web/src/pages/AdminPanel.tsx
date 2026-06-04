@@ -309,6 +309,24 @@ export default function AdminPanel() {
         </p>
       </section>
 
+      {/* ── Online Now ────────────────────────────── */}
+      <section className="space-y-3">
+        <h2 className="text-xs font-black uppercase tracking-widest text-muted-foreground flex items-center gap-2">
+          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse inline-block" /> Online Now
+        </h2>
+        <div className="bg-card border border-emerald-500/30 rounded-xl p-5 flex items-center gap-5">
+          {stats === undefined ? (
+            <div className="h-12 w-16 bg-muted animate-pulse rounded" />
+          ) : (
+            <span className="text-5xl font-black tabular-nums text-emerald-400">{stats.onlineNow}</span>
+          )}
+          <div>
+            <p className="font-bold uppercase text-sm tracking-wider">Active right now</p>
+            <p className="text-xs text-muted-foreground mt-0.5">Users who made a request in the last 15 minutes</p>
+          </div>
+        </div>
+      </section>
+
       {/* ── Active Users ──────────────────────────── */}
       <section className="space-y-3">
         <h2 className="text-xs font-black uppercase tracking-widest text-muted-foreground flex items-center gap-2">

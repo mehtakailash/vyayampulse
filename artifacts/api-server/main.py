@@ -22,7 +22,7 @@ from auth import (
     get_user_by_id, create_guest_id, make_pkce,
     build_auth_url, exchange_code_for_user,
     set_admin_status, get_all_users, has_any_admin,
-    update_user_profile, get_user_stats,
+    update_user_profile, get_user_stats, update_last_seen,
 )
 from ai_service import get_rest_suggestion, get_workout_suggestions
 
@@ -46,7 +46,10 @@ def get_current_user(request: Request):
     session = get_session(session_id)
     if not session:
         return None
-    return get_user_by_id(session["user_id"])
+    user = get_user_by_id(session["user_id"])
+    if user:
+        update_last_seen(user["id"])
+    return user
 
 
 def get_guest_id(request: Request):

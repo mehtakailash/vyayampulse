@@ -157,6 +157,18 @@ def upsert_user(user_id: str, username: str, display_name: str, profile_image: s
         conn.close()
 
 
+def update_last_seen(user_id: str):
+    conn = get_db()
+    try:
+        conn.execute(
+            "UPDATE users SET last_seen_at = datetime('now') WHERE id = ?",
+            (user_id,),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
 def get_user_stats() -> dict:
     conn = get_db()
     try:
@@ -179,7 +191,14 @@ def get_user_stats() -> dict:
 
         total = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
 
+        online_row = conn.execute(
+            """SELECT COUNT(DISTINCT id) FROM users
+               WHERE last_seen_at >= datetime('now', '-15 minutes')""",
+        ).fetchone()
+        online_now = online_row[0] if online_row else 0
+
         return {
+            "onlineNow": online_now,
             "activeUsers": {
                 "daily": count_active(1),
                 "weekly": count_active(7),

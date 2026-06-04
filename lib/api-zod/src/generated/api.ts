@@ -34,6 +34,7 @@ export const GetCurrentAuthUserResponse = zod.object({
  * @summary Get user activity statistics (admin only)
  */
 export const GetAdminStatsResponse = zod.object({
+  "onlineNow": zod.number(),
   "activeUsers": zod.object({
   "daily": zod.number(),
   "weekly": zod.number(),
