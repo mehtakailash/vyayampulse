@@ -3,7 +3,7 @@ import {
   View, Text, StyleSheet, FlatList, TouchableOpacity,
   ActivityIndicator, RefreshControl, Modal, TextInput, Platform,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
@@ -22,6 +22,7 @@ export default function WorkoutsScreen() {
   const [showCreate, setShowCreate] = useState(false);
   const [newName, setNewName] = useState("");
 
+  const insets = useSafeAreaInsets();
   const s = makeStyles(colors);
 
   const handleCreate = () => {
@@ -41,7 +42,7 @@ export default function WorkoutsScreen() {
   };
 
   return (
-    <SafeAreaView style={s.safeArea} edges={["top"]}>
+    <View style={[s.safeArea, { paddingTop: insets.top }]}>
       <View style={s.header}>
         <Text style={s.title}>Workouts</Text>
         <TouchableOpacity style={s.addBtn} onPress={() => setShowCreate(true)}>
@@ -122,7 +123,7 @@ export default function WorkoutsScreen() {
           </View>
         </View>
       </Modal>
-    </SafeAreaView>
+    </View>
   );
 }
 

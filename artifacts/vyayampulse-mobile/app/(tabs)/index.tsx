@@ -3,7 +3,7 @@ import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
   ActivityIndicator, RefreshControl, Platform,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
@@ -26,10 +26,11 @@ export default function HomeScreen() {
     router.push("/new-workout");
   };
 
+  const insets = useSafeAreaInsets();
   const s = makeStyles(colors);
 
   return (
-    <SafeAreaView style={s.safeArea} edges={["top"]}>
+    <View style={[s.safeArea, { paddingTop: insets.top }]}>
       <ScrollView
         style={s.scroll}
         contentContainerStyle={s.content}
@@ -129,7 +130,7 @@ export default function HomeScreen() {
           })
         )}
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 

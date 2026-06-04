@@ -3,7 +3,7 @@ import {
   View, Text, StyleSheet, FlatList, TouchableOpacity,
   ActivityIndicator, RefreshControl, Platform,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useListSessions } from "@workspace/api-client-react";
@@ -15,11 +15,12 @@ export default function HistoryScreen() {
   const router = useRouter();
   const { data: sessions, isLoading, refetch, isRefetching } = useListSessions();
 
+  const insets = useSafeAreaInsets();
   const s = makeStyles(colors);
   const completed = (sessions ?? []).filter(s => s.completedAt);
 
   return (
-    <SafeAreaView style={s.safeArea} edges={["top"]}>
+    <View style={[s.safeArea, { paddingTop: insets.top }]}>
       <View style={s.header}>
         <Text style={s.title}>History</Text>
         <Text style={s.count}>{completed.length} sessions</Text>
@@ -76,7 +77,7 @@ export default function HistoryScreen() {
           }}
         />
       )}
-    </SafeAreaView>
+    </View>
   );
 }
 

@@ -3,7 +3,7 @@ import {
   View, Text, StyleSheet, FlatList, TouchableOpacity,
   ActivityIndicator, TextInput, Platform,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useListExercises, useListExerciseCategories } from "@workspace/api-client-react";
@@ -24,10 +24,11 @@ export default function ExercisesScreen() {
     !search || e.name.toLowerCase().includes(search.toLowerCase())
   );
 
+  const insets = useSafeAreaInsets();
   const s = makeStyles(colors);
 
   return (
-    <SafeAreaView style={s.safeArea} edges={["top"]}>
+    <View style={[s.safeArea, { paddingTop: insets.top }]}>
       <Text style={s.title}>Exercises</Text>
 
       {/* Search */}
@@ -110,7 +111,7 @@ export default function ExercisesScreen() {
           )}
         />
       )}
-    </SafeAreaView>
+    </View>
   );
 }
 
