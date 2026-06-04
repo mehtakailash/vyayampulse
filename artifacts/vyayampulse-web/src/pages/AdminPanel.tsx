@@ -221,7 +221,7 @@ export default function AdminPanel() {
               title="Other Users"
               icon={Users}
               count={regularUsers.length}
-              defaultOpen={false}
+              defaultOpen={true}
             >
               {/* Search bar */}
               <div className="px-4 py-3 border-b border-border">
