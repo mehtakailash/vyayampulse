@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { useWeightUnit } from "@/hooks/useWeightUnit";
 
 async function patchPlannedSets(sessionId: string, exerciseId: string, plannedSets: number) {
   await fetch(`/api/sessions/${sessionId}/exercises/${exerciseId}/planned-sets`, {
@@ -28,6 +29,7 @@ export default function SessionDetail() {
   const { id } = useParams();
   const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
+  const { unit, fromKg, toKg } = useWeightUnit();
   const { data: session, isLoading } = useGetSession(id!, { query: { enabled: !!id, queryKey: getGetSessionQueryKey(id!) } });
 
   const updateSession = useUpdateSession();
@@ -251,6 +253,7 @@ export default function SessionDetail() {
         {session.exercises.map((se) => {
           const loggedCount = se.sets.length;
           const isOpen = openExerciseId === se.exerciseId;
+          const isRunning = se.exercise.categoryName === "Running";
           return (
             <Card key={se.exerciseId} className="bg-card border-card-border overflow-hidden" data-testid={`card-exercise-${se.exerciseId}`}>
               <div
@@ -302,8 +305,8 @@ export default function SessionDetail() {
                       <>
                         <div className="grid grid-cols-[1.5rem_1fr_1fr_2.5rem_2.5rem] gap-2 text-xs font-bold text-muted-foreground uppercase tracking-wider text-center">
                           <div>#</div>
-                          <div>Kg</div>
-                          <div>Reps</div>
+                          <div>{isRunning ? "KM" : unit.toUpperCase()}</div>
+                          <div>{isRunning ? "MIN" : "Reps"}</div>
                           <div></div>
                           <div></div>
                         </div>
@@ -324,7 +327,7 @@ export default function SessionDetail() {
                                   type="number"
                                   min={0}
                                   step={0.5}
-                                  defaultValue={sl.weightKg ?? 0}
+                                  defaultValue={isRunning ? (sl.weightKg ?? 0) : fromKg(sl.weightKg ?? 0)}
                                   className="h-9 text-center font-bold bg-background border-border text-sm"
                                   id={`weight-${se.exerciseId}-${sl.setNumber}`}
                                   data-testid={`input-weight-${se.exerciseId}-${sl.setNumber}`}
@@ -349,10 +352,11 @@ export default function SessionDetail() {
                                   onClick={() => {
                                     const w = parseFloat((document.getElementById(`weight-${se.exerciseId}-${sl.setNumber}`) as HTMLInputElement)?.value || "0") || 0;
                                     const r = parseInt((document.getElementById(`reps-${se.exerciseId}-${sl.setNumber}`) as HTMLInputElement)?.value || "0") || 0;
+                                    const wKg = isRunning ? w : toKg(w);
                                     const key = saveKey;
                                     setPendingSetOps(s => new Set(s).add(key));
                                     logSet.mutate(
-                                      { id: id!, exerciseId: se.exerciseId, data: { setNumber: sl.setNumber, reps: r, weightKg: w || undefined, restSeconds: sl.restSeconds } },
+                                      { id: id!, exerciseId: se.exerciseId, data: { setNumber: sl.setNumber, reps: r, weightKg: wKg || undefined, restSeconds: sl.restSeconds } },
                                       {
                                         onSuccess: () => {
                                           queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey(id!) });
@@ -393,8 +397,8 @@ export default function SessionDetail() {
                     <div className="flex justify-between items-center mb-1">
                       <div className="grid grid-cols-[1.5rem_1fr_1fr_2.5rem_2.5rem] gap-2 text-xs font-bold text-muted-foreground uppercase tracking-wider text-center flex-1">
                         <div>#</div>
-                        <div>Kg</div>
-                        <div>Reps</div>
+                        <div>{isRunning ? "KM" : unit.toUpperCase()}</div>
+                        <div>{isRunning ? "MIN" : "Reps"}</div>
                         <div></div>
                         <div></div>
                       </div>
@@ -421,7 +425,7 @@ export default function SessionDetail() {
                               type="number"
                               min={0}
                               step={0.5}
-                              defaultValue={existingSet?.weightKg ?? se.plannedWeightKg ?? 0}
+                              defaultValue={isRunning ? (existingSet?.weightKg ?? se.plannedWeightKg ?? 0) : fromKg(existingSet?.weightKg ?? se.plannedWeightKg ?? 0)}
                               className="h-9 text-center font-bold bg-background border-border text-sm"
                               disabled={isLogged}
                               id={`weight-${se.exerciseId}-${setNumber}`}
@@ -453,7 +457,8 @@ export default function SessionDetail() {
                                 onClick={() => {
                                   const w = parseFloat((document.getElementById(`weight-${se.exerciseId}-${setNumber}`) as HTMLInputElement)?.value || "0") || 0;
                                   const r = parseInt((document.getElementById(`reps-${se.exerciseId}-${setNumber}`) as HTMLInputElement)?.value || "0") || 0;
-                                  handleLogSet(se.exerciseId, setNumber, r, w, se.restSeconds || se.exercise.defaultRestSeconds || 60, se.exercise.name, se.exercise.categoryName || "", se.exercise.isCompound || false);
+                                  const wKg = isRunning ? w : toKg(w);
+                                  handleLogSet(se.exerciseId, setNumber, r, wKg, se.restSeconds || se.exercise.defaultRestSeconds || 60, se.exercise.name, se.exercise.categoryName || "", se.exercise.isCompound || false);
                                 }}
                                 data-testid={`button-log-set-${se.exerciseId}-${setNumber}`}
                               >

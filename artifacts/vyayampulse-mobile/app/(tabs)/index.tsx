@@ -10,12 +10,14 @@ import * as Haptics from "expo-haptics";
 import { useListSessions, useGetCurrentAuthUser } from "@workspace/api-client-react";
 import { format } from "date-fns";
 import { useColors } from "@/hooks/useColors";
+import { useWeightUnit } from "@/hooks/useWeightUnit";
 
 export default function HomeScreen() {
   const colors = useColors();
   const router = useRouter();
   const { data: auth } = useGetCurrentAuthUser();
   const { data: sessions, isLoading, refetch, isRefetching } = useListSessions();
+  const { unit, toggle } = useWeightUnit();
 
   const completedSessions = (sessions ?? []).filter(s => s.completedAt);
   const recentSessions = completedSessions.slice(0, 5);
@@ -49,8 +51,15 @@ export default function HomeScreen() {
               {isGuest ? "GUEST MODE" : `WELCOME BACK, ${(auth?.user?.username ?? "").toUpperCase()}`}
             </Text>
           </View>
-          <View style={s.avatarBox}>
-            <Ionicons name="person" size={20} color={colors.mutedForeground} />
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <TouchableOpacity style={s.unitToggle} onPress={toggle} activeOpacity={0.7}>
+              <Text style={[s.unitToggleText, unit === "kg" && s.unitActive]}>KG</Text>
+              <Text style={s.unitSep}>|</Text>
+              <Text style={[s.unitToggleText, unit === "lbs" && s.unitActive]}>LBS</Text>
+            </TouchableOpacity>
+            <View style={s.avatarBox}>
+              <Ionicons name="person" size={20} color={colors.mutedForeground} />
+            </View>
           </View>
         </View>
 
@@ -152,6 +161,10 @@ function makeStyles(colors: ReturnType<typeof import("@/hooks/useColors").useCol
     brandText: { fontSize: 28, fontFamily: "Inter_700Bold", color: colors.foreground, letterSpacing: -0.5 },
     subText: { fontSize: 11, fontFamily: "Inter_600SemiBold", color: colors.mutedForeground, letterSpacing: 1.5, marginTop: 2 },
     avatarBox: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center" },
+    unitToggle: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: colors.card, borderRadius: 100, borderWidth: 1, borderColor: colors.border, paddingVertical: 8, paddingHorizontal: 12 },
+    unitToggleText: { fontSize: 10, fontFamily: "Inter_700Bold", color: colors.mutedForeground, letterSpacing: 1 },
+    unitSep: { fontSize: 10, color: colors.border },
+    unitActive: { color: colors.primary },
     statsRow: { flexDirection: "row", gap: 12, marginBottom: 20 },
     statCard: { backgroundColor: colors.card, borderRadius: colors.radius, borderWidth: 1, borderColor: colors.border, padding: 16, alignItems: "center", gap: 4 },
     statNum: { fontSize: 28, fontFamily: "Inter_700Bold", color: colors.foreground },

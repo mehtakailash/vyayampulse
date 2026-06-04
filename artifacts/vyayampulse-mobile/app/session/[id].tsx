@@ -17,10 +17,12 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { useColors } from "@/hooks/useColors";
+import { useWeightUnit } from "@/hooks/useWeightUnit";
 
 export default function SessionDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const colors = useColors();
+  const { unit, fromKg, toKg } = useWeightUnit();
   const router = useRouter();
   const navigation = useNavigation();
   const queryClient = useQueryClient();
@@ -83,7 +85,9 @@ export default function SessionDetailScreen() {
   const handleLogSet = (exerciseId: string, setNumber: number, defaultRest: number, exerciseName: string, category: string, isCompound: boolean) => {
     const inp = getInput(exerciseId, setNumber);
     const reps = parseInt(inp.reps) || 0;
-    const weightKg = parseFloat(inp.weight) || 0;
+    const rawWeight = parseFloat(inp.weight) || 0;
+    const isRunExercise = category.toLowerCase() === "running";
+    const weightKg = isRunExercise ? rawWeight : toKg(rawWeight);
     if (reps <= 0) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     logSetMutation.mutate(
@@ -184,6 +188,7 @@ export default function SessionDetailScreen() {
         {session.exercises.map(se => {
           const isOpen = openExerciseId === se.exerciseId;
           const loggedCount = se.sets.length;
+          const isRunning = se.exercise.categoryName === "Running";
           return (
             <View key={se.exerciseId} style={s.exerciseCard}>
               <TouchableOpacity
@@ -218,8 +223,8 @@ export default function SessionDetailScreen() {
                   {/* Column headers */}
                   <View style={s.setRow}>
                     <Text style={[s.colHeader, { width: 24 }]}>#</Text>
-                    <Text style={[s.colHeader, { flex: 1 }]}>KG</Text>
-                    <Text style={[s.colHeader, { flex: 1 }]}>REPS</Text>
+                    <Text style={[s.colHeader, { flex: 1 }]}>{isRunning ? "KM" : unit.toUpperCase()}</Text>
+                    <Text style={[s.colHeader, { flex: 1 }]}>{isRunning ? "MIN" : "REPS"}</Text>
                     <View style={{ width: 44 }} />
                   </View>
                   {Array.from({ length: se.plannedSets }).map((_, i) => {
@@ -233,7 +238,7 @@ export default function SessionDetailScreen() {
                         <TextInput
                           style={[s.setInput, { flex: 1 }]}
                           keyboardType="decimal-pad"
-                          value={isLogged ? String(existing?.weightKg ?? 0) : inp.weight}
+                          value={isLogged ? String(isRunning ? (existing?.weightKg ?? 0) : fromKg(existing?.weightKg ?? 0)) : inp.weight}
                           onChangeText={v => setInput(se.exerciseId, setNumber, "weight", v)}
                           editable={!isLogged}
                           placeholderTextColor={colors.mutedForeground}
@@ -270,8 +275,8 @@ export default function SessionDetailScreen() {
                     : se.sets.map(sl => (
                       <View key={sl.setNumber} style={[s.setRow, s.setRowLogged]}>
                         <Text style={[s.setNum, { width: 24 }]}>{sl.setNumber}</Text>
-                        <Text style={[s.setVal, { flex: 1 }]}>{sl.weightKg ?? 0} kg</Text>
-                        <Text style={[s.setVal, { flex: 1 }]}>{sl.reps} reps</Text>
+                        <Text style={[s.setVal, { flex: 1 }]}>{isRunning ? (sl.weightKg ?? 0) : fromKg(sl.weightKg ?? 0)} {isRunning ? "km" : unit}</Text>
+                        <Text style={[s.setVal, { flex: 1 }]}>{sl.reps} {isRunning ? "min" : "reps"}</Text>
                         <View style={{ width: 44 }} />
                       </View>
                     ))
