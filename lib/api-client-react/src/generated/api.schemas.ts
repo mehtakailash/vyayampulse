@@ -133,7 +133,7 @@ export interface WorkoutSession {
 }
 
 export interface CreateSessionBody {
-  name: string;
+  name?: string | null;
   workoutId?: string | null;
   isGuest?: boolean;
 }

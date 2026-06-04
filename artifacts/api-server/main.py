@@ -441,9 +441,26 @@ async def list_sessions(request: Request, limit: Optional[int] = 20):
 
 
 class CreateSessionBody(BaseModel):
-    name: str
+    name: Optional[str] = None
     workoutId: Optional[str] = None
     isGuest: Optional[bool] = False
+
+
+def _auto_session_name(conn, user_id: Optional[str], guest_id: Optional[str]) -> str:
+    now_utc = datetime.utcnow()
+    today = now_utc.date().isoformat()
+    day_prefix = now_utc.strftime("%a, %b ") + str(now_utc.day)
+    if user_id:
+        count = conn.execute(
+            "SELECT COUNT(*) FROM workout_sessions WHERE user_id = ? AND DATE(started_at) = ?",
+            (user_id, today),
+        ).fetchone()[0]
+    else:
+        count = conn.execute(
+            "SELECT COUNT(*) FROM workout_sessions WHERE guest_session_id = ? AND DATE(started_at) = ?",
+            (guest_id, today),
+        ).fetchone()[0]
+    return day_prefix if count == 0 else f"{day_prefix} · {count + 1}"
 
 
 @app.post("/sessions", status_code=201)
@@ -458,9 +475,10 @@ async def create_session_endpoint(body: CreateSessionBody, request: Request, res
     now = datetime.utcnow().isoformat()
     conn = get_db()
     try:
+        auto_name = _auto_session_name(conn, user["id"] if user else None, guest_id)
         conn.execute(
             "INSERT INTO workout_sessions (id, name, workout_id, user_id, guest_session_id, is_guest, started_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (session_id, body.name, body.workoutId, user["id"] if user else None,
+            (session_id, auto_name, body.workoutId, user["id"] if user else None,
              guest_id if is_guest else None, 1 if is_guest else 0, now),
         )
         if body.workoutId:

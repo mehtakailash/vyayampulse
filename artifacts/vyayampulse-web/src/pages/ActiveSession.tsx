@@ -10,7 +10,7 @@ export default function ActiveSession() {
   const queryClient = useQueryClient();
 
   const handleStartEmpty = () => {
-    createSession.mutate({ data: { name: "Empty Session" } }, {
+    createSession.mutate({ data: {} }, {
       onSuccess: (session) => {
         queryClient.invalidateQueries({ queryKey: getListSessionsQueryKey() });
         setLocation(`/session/${session.id}`);

@@ -27,7 +27,7 @@ export default function Workouts() {
 
   const handleStart = (workoutId: string, workoutName: string) => {
     setStartingId(workoutId);
-    createSession.mutate({ data: { name: workoutName, workoutId } }, {
+    createSession.mutate({ data: { workoutId } }, {
       onSuccess: (s) => {
         setStartingId(null);
         setLocation(`/session/${s.id}`);

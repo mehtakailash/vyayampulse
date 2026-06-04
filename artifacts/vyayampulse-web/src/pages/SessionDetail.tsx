@@ -1,4 +1,5 @@
 import { useGetSession, useUpdateSession, useLogSet, useUpdateRestTime, useGetAiRestSuggestion, useAddExerciseToSession, useRemoveExerciseFromSession, getGetSessionQueryKey, useListExercises } from "@workspace/api-client-react";
+import { Badge } from "@/components/ui/badge";
 import { useParams, Link, useLocation } from "wouter";
 import { ArrowLeft, Check, Plus, Trash2, Timer, Sparkles, Minus, Loader2, X } from "lucide-react";
 import { format } from "date-fns";
@@ -151,8 +152,22 @@ export default function SessionDetail() {
 
       <div className="space-y-2">
         <h1 className="text-3xl font-black uppercase tracking-tight" data-testid="text-session-name">{session.name}</h1>
+        {session.exercises.length > 0 && (() => {
+          const seen = new Set<string>();
+          const cats = session.exercises
+            .map(e => e.exercise.categoryName)
+            .filter((c): c is string => !!c && !seen.has(c) && !!seen.add(c));
+          return cats.length > 0 ? (
+            <div className="flex flex-wrap gap-1.5">
+              {cats.map(cat => (
+                <Badge key={cat} variant="secondary" className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5">
+                  {cat}
+                </Badge>
+              ))}
+            </div>
+          ) : null;
+        })()}
         <div className="text-muted-foreground font-medium flex gap-4 text-sm flex-wrap">
-          <span>{format(new Date(session.startedAt), "MMM d, yyyy")}</span>
           {session.totalDurationMinutes && <span className="text-primary font-bold">{session.totalDurationMinutes} MIN</span>}
           {!isActive && <span className="text-green-500 font-bold">COMPLETED</span>}
         </div>

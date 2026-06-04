@@ -384,7 +384,7 @@ export const ListSessionsResponse = zod.array(ListSessionsResponseItem)
  * @summary Start a new workout session
  */
 export const CreateSessionBody = zod.object({
-  "name": zod.string(),
+  "name": zod.string().nullish(),
   "workoutId": zod.string().nullish(),
   "isGuest": zod.boolean().optional()
 })

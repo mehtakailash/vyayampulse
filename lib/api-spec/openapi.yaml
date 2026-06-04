@@ -801,13 +801,12 @@ components:
       properties:
         name:
           type: string
+          nullable: true
         workoutId:
           type: string
           nullable: true
         isGuest:
           type: boolean
-      required:
-        - name
 
     UpdateSessionBody:
       type: object

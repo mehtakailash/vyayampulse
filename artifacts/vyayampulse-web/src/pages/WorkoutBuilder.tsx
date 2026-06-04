@@ -67,7 +67,7 @@ export default function WorkoutBuilder() {
 
   const handleStart = () => {
     setStarting(true);
-    createSession.mutate({ data: { name: workout.name, workoutId: id! } }, {
+    createSession.mutate({ data: { workoutId: id! } }, {
       onSuccess: (s) => {
         setStarting(false);
         setLocation(`/session/${s.id}`);
