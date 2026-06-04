@@ -307,9 +307,10 @@ async def callback(request: Request, response: Response, code: str = None, state
         session_id = create_session(user["id"])
         return_to = pkce_data.get("returnTo", "/")
         redirect = RedirectResponse(return_to, status_code=302)
+        is_prod = os.environ.get("REPLIT_DEPLOYMENT", "") == "1"
         redirect.set_cookie(
             SESSION_COOKIE_NAME, session_id,
-            httponly=True, samesite="lax", secure=False, max_age=72 * 3600,
+            httponly=True, samesite="lax", secure=is_prod, max_age=30 * 24 * 3600,
         )
         return redirect
     except Exception as e:

@@ -12,7 +12,7 @@ from database import get_db, row_to_dict
 REPLIT_OIDC_ISSUER = "https://replit.com/oidc"
 SESSION_COOKIE_NAME = "vyayampulse_session"
 GUEST_COOKIE_NAME = "vyayampulse_guest"
-SESSION_TTL_HOURS = 72
+SESSION_TTL_HOURS = 24 * 30  # 30 days
 
 _oidc_config = None
 
