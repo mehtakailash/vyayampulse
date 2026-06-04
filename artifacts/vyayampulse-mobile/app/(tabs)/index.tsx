@@ -35,7 +35,7 @@ export default function HomeScreen() {
   return (
     <ScrollView
       style={[s.container]}
-      contentContainerStyle={{ paddingTop: topPad + 16, paddingBottom: bottomPad + 100 }}
+      contentContainerStyle={{ paddingTop: topPad + 28, paddingBottom: bottomPad + 100 }}
       showsVerticalScrollIndicator={false}
       refreshControl={
         <RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={colors.primary} />
@@ -139,8 +139,8 @@ function makeStyles(colors: ReturnType<typeof import("@/hooks/useColors").useCol
     statCard: { backgroundColor: colors.card, borderRadius: colors.radius, borderWidth: 1, borderColor: colors.border, padding: 16, alignItems: "center", gap: 4 },
     statNum: { fontSize: 28, fontFamily: "Inter_700Bold", color: colors.foreground },
     statLabel: { fontSize: 10, fontFamily: "Inter_700Bold", color: colors.mutedForeground, letterSpacing: 1.5, textTransform: "uppercase" },
-    ctaButton: { backgroundColor: colors.primary, borderRadius: colors.radius, height: 56, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginBottom: 28 },
-    ctaText: { fontSize: 15, fontFamily: "Inter_700Bold", color: colors.primaryForeground, letterSpacing: 2 },
+    ctaButton: { backgroundColor: colors.primary, borderRadius: colors.radius, height: 56, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, marginBottom: 28 },
+    ctaText: { fontSize: 13, fontFamily: "Inter_700Bold", color: colors.primaryForeground, letterSpacing: 1.5 },
     sectionTitle: { fontSize: 12, fontFamily: "Inter_700Bold", color: colors.mutedForeground, letterSpacing: 2, textTransform: "uppercase", marginBottom: 12 },
     emptyCard: { backgroundColor: colors.card, borderRadius: colors.radius, borderWidth: 1, borderColor: colors.border, borderStyle: "dashed", padding: 32, alignItems: "center", gap: 8 },
     emptyText: { fontSize: 15, fontFamily: "Inter_600SemiBold", color: colors.mutedForeground },
