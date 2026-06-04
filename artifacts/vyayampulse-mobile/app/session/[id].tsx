@@ -42,6 +42,7 @@ export default function SessionDetailScreen() {
   const [openExerciseId, setOpenExerciseId] = useState<string | null>(null);
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [addTab, setAddTab] = useState<"library" | "history">("library");
+  const [exerciseSearch, setExerciseSearch] = useState("");
   const [expandedPast, setExpandedPast] = useState<string | null>(null);
   const [setInputs, setSetInputs] = useState<Record<string, { weight: string; reps: string }>>({});
 
@@ -53,6 +54,12 @@ export default function SessionDetailScreen() {
 
   const isActive = session && !session.completedAt;
   const pastSessions = (allSessions ?? []).filter(s => s.completedAt && s.id !== id);
+  const eq = exerciseSearch.toLowerCase();
+  const filteredExercises = (allExercises ?? []).filter(e =>
+    !exerciseSearch ||
+    e.name.toLowerCase().includes(eq) ||
+    (e.categoryName ?? "").toLowerCase().includes(eq)
+  );
 
   const getInput = (exerciseId: string, setNumber: number) => {
     const key = `${exerciseId}-${setNumber}`;
@@ -305,11 +312,16 @@ export default function SessionDetailScreen() {
       )}
 
       {/* Add Exercise Modal */}
-      <Modal visible={addModalOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setAddModalOpen(false)}>
+      <Modal
+        visible={addModalOpen}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => { setAddModalOpen(false); setExerciseSearch(""); }}
+      >
         <View style={[s.modal, { paddingTop: insets.top + 16 }]}>
           <View style={s.modalBar}>
             <Text style={s.modalTitle}>Add Exercise</Text>
-            <TouchableOpacity onPress={() => setAddModalOpen(false)}>
+            <TouchableOpacity onPress={() => { setAddModalOpen(false); setExerciseSearch(""); }}>
               <Ionicons name="close" size={24} color={colors.foreground} />
             </TouchableOpacity>
           </View>
@@ -324,9 +336,26 @@ export default function SessionDetailScreen() {
           </View>
 
           {addTab === "library" && (
-            <FlatList
-              data={allExercises ?? []}
-              keyExtractor={e => e.id}
+            <>
+              <View style={s.searchBox}>
+                <Ionicons name="search" size={15} color={colors.mutedForeground} />
+                <TextInput
+                  style={s.searchInput}
+                  placeholder="Search by name or category…"
+                  placeholderTextColor={colors.mutedForeground}
+                  value={exerciseSearch}
+                  onChangeText={setExerciseSearch}
+                  autoCorrect={false}
+                />
+                {exerciseSearch.length > 0 && (
+                  <TouchableOpacity onPress={() => setExerciseSearch("")} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                    <Ionicons name="close-circle" size={15} color={colors.mutedForeground} />
+                  </TouchableOpacity>
+                )}
+              </View>
+              <FlatList
+                data={filteredExercises}
+                keyExtractor={e => e.id}
               contentContainerStyle={{ padding: 16, gap: 8, paddingBottom: 40 }}
               renderItem={({ item }) => {
                 const alreadyAdded = addedIds.has(item.id);
@@ -347,6 +376,7 @@ export default function SessionDetailScreen() {
                 );
               }}
             />
+            </>
           )}
 
           {addTab === "history" && (
@@ -453,6 +483,8 @@ function makeStyles(colors: ReturnType<typeof import("@/hooks/useColors").useCol
     finishText: { fontFamily: "Inter_700Bold", fontSize: 15, color: "#fff", letterSpacing: 2 },
     modal: { flex: 1, backgroundColor: colors.background },
     modalBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingBottom: 16 },
+    searchBox: { flexDirection: "row", alignItems: "center", backgroundColor: colors.card, borderRadius: colors.radius, borderWidth: 1, borderColor: colors.border, marginHorizontal: 16, marginTop: 12, marginBottom: 4, paddingHorizontal: 12, gap: 8, height: 42 },
+    searchInput: { flex: 1, fontFamily: "Inter_400Regular", fontSize: 14, color: colors.foreground },
     modalTitle: { fontSize: 20, fontFamily: "Inter_700Bold", color: colors.foreground, textTransform: "uppercase" },
     tabRow: { flexDirection: "row", borderBottomWidth: 1, borderBottomColor: colors.border, paddingHorizontal: 16 },
     tab: { paddingVertical: 12, marginRight: 24, borderBottomWidth: 2, borderBottomColor: "transparent" },
