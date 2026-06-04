@@ -20,8 +20,11 @@ export default function ExercisesScreen() {
     category ? { category } : undefined
   );
 
+  const q = search.toLowerCase();
   const filtered = (exercises ?? []).filter(e =>
-    !search || e.name.toLowerCase().includes(search.toLowerCase())
+    !search ||
+    e.name.toLowerCase().includes(q) ||
+    (e.categoryName ?? "").toLowerCase().includes(q)
   );
 
   const insets = useSafeAreaInsets();
@@ -49,27 +52,28 @@ export default function ExercisesScreen() {
       </View>
 
       {/* Category pills */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={s.pillScroll}
-        contentContainerStyle={s.pillScrollContent}
-      >
-        {[null, ...(categories ?? [])].map(item => {
-          const isActive = category === (item?.id ?? null);
-          return (
-            <TouchableOpacity
-              key={item?.id ?? "__all__"}
-              style={[s.pill, isActive && s.pillActive]}
-              onPress={() => setCategory(item?.id ?? null)}
-            >
-              <Text style={[s.pillText, isActive && s.pillTextActive]}>
-                {item?.name ?? "All"}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </ScrollView>
+      <View style={s.pillRow}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={s.pillScrollContent}
+        >
+          {[null, ...(categories ?? [])].map(item => {
+            const isActive = category === (item?.id ?? null);
+            return (
+              <TouchableOpacity
+                key={item?.id ?? "__all__"}
+                style={[s.pill, isActive && s.pillActive]}
+                onPress={() => setCategory(item?.id ?? null)}
+              >
+                <Text style={[s.pillText, isActive && s.pillTextActive]}>
+                  {item?.name ?? "All"}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+      </View>
 
       <View style={s.listArea}>
         {isLoading && (
@@ -125,8 +129,8 @@ function makeStyles(colors: ReturnType<typeof import("@/hooks/useColors").useCol
     title: { fontSize: 28, fontFamily: "Inter_700Bold", color: colors.foreground, paddingHorizontal: 16, marginBottom: 12, marginTop: Platform.OS === "web" ? 20 : 8 },
     searchBox: { flexDirection: "row", alignItems: "center", backgroundColor: colors.card, borderRadius: colors.radius, borderWidth: 1, borderColor: colors.border, marginHorizontal: 16, marginBottom: 12, paddingHorizontal: 12, gap: 8, height: 46 },
     searchInput: { flex: 1, fontFamily: "Inter_400Regular", fontSize: 14, color: colors.foreground },
-    pillScroll: { flexShrink: 0, flexGrow: 0 },
-    pillScrollContent: { paddingHorizontal: 16, gap: 8, paddingTop: 2, paddingBottom: 14, flexDirection: "row" },
+    pillRow: { height: 58, flexShrink: 0 },
+    pillScrollContent: { paddingHorizontal: 16, gap: 8, paddingTop: 6, paddingBottom: 6, flexDirection: "row", alignItems: "center" },
     pill: { paddingHorizontal: 16, paddingVertical: 12, borderRadius: 20, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
     pillActive: { backgroundColor: colors.primary, borderColor: colors.primary },
     pillText: { fontFamily: "Inter_600SemiBold", fontSize: 13, color: colors.mutedForeground },
