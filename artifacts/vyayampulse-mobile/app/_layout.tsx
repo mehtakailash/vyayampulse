@@ -30,7 +30,7 @@ function RootLayoutNav() {
       screenOptions={{
         headerStyle: { backgroundColor: c.background },
         headerTintColor: c.foreground,
-        headerTitleStyle: { fontFamily: "Inter_700Bold", fontSize: 16, letterSpacing: 1, textTransform: "uppercase" },
+        headerTitleStyle: { fontFamily: "Inter_700Bold", fontSize: 16, textTransform: "uppercase" } as any,
         headerShadowVisible: false,
         contentStyle: { backgroundColor: c.background },
       }}

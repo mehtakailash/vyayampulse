@@ -23,7 +23,7 @@ export default function WorkoutBuilderScreen() {
   const queryClient = useQueryClient();
   const insets = useSafeAreaInsets();
 
-  const { data: workout, isLoading } = useGetWorkout(id!, { query: { enabled: !!id } });
+  const { data: workout, isLoading } = useGetWorkout(id!, { query: { enabled: !!id, queryKey: getGetWorkoutQueryKey(id!) } });
   const { data: allExercises } = useListExercises();
   const updateWorkout = useUpdateWorkout();
   const deleteWorkout = useDeleteWorkout();

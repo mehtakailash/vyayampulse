@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import {
   useGetSession, useUpdateSession, useLogSet, useGetAiRestSuggestion,
-  useAddExerciseToSession, useRemoveExerciseFromSession,
+  useAddExerciseToSession, useRemoveExerciseFromSession, useDeleteSession,
   useListExercises, useListSessions,
   getGetSessionQueryKey, getListSessionsQueryKey,
   addExerciseToSession,
@@ -24,11 +24,10 @@ export default function SessionDetailScreen() {
   const colors = useColors();
   const { unit, fromKg, toKg } = useWeightUnit();
   const router = useRouter();
-  const navigation = useNavigation();
   const queryClient = useQueryClient();
   const insets = useSafeAreaInsets();
 
-  const { data: session, isLoading } = useGetSession(id!, { query: { enabled: !!id } });
+  const { data: session, isLoading } = useGetSession(id!, { query: { enabled: !!id, queryKey: getGetSessionQueryKey(id!) } });
   const updateSession = useUpdateSession();
   const logSetMutation = useLogSet();
   const getAiRest = useGetAiRestSuggestion();
