@@ -49,7 +49,9 @@ export default function HistoryPage() {
                   <div className="flex justify-between items-start gap-4">
                     <div className="min-w-0 space-y-2">
                       <h3 className="font-black text-xl uppercase tracking-tight">
-                        {format(new Date(s.startedAt), "EEE, MMM d")}
+                        {(!s.name || s.name === "Empty Session")
+                          ? format(new Date(s.startedAt), "EEE, MMM d")
+                          : s.name}
                       </h3>
                       {cats.length > 0 ? (
                         <div className="flex flex-wrap gap-1.5">
