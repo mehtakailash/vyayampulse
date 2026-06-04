@@ -22,7 +22,7 @@ export default function Dashboard() {
         <div>
           <h1 className="text-3xl font-black tracking-tight text-white uppercase">Vyayam<span className="text-primary">Pulse</span></h1>
           <p className="text-muted-foreground text-sm font-medium tracking-wide">
-            {isGuest ? "GUEST MODE" : `WELCOME BACK, ${auth.user.username.toUpperCase()}`}
+            {isGuest ? "GUEST MODE" : `WELCOME BACK, ${auth.user?.username?.toUpperCase() ?? ""}`}
           </p>
         </div>
       </header>

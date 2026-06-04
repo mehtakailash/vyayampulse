@@ -68,7 +68,8 @@ def make_session_response(session: dict, exercise_map) -> dict:
             ).fetchall()
             sets = [row_to_dict(r) for r in set_rows]
             exercises.append({
-                "exerciseId": se["exercise_id"],
+                "exerciseId": se["id"],
+                "canonicalExerciseId": se["exercise_id"],
                 "exercise": ex,
                 "order": se["sort_order"],
                 "plannedSets": se["planned_sets"],
@@ -124,7 +125,8 @@ def make_workout_response(workout: dict) -> dict:
             we = row_to_dict(we_row)
             ex = get_exercise_by_id(we["exercise_id"]) or {}
             exercises.append({
-                "exerciseId": we["exercise_id"],
+                "exerciseId": we["id"],
+                "canonicalExerciseId": we["exercise_id"],
                 "exercise": ex,
                 "order": we["sort_order"],
                 "sets": we["sets"],
@@ -407,7 +409,7 @@ async def add_exercise_to_workout(workout_id: str, body: AddExerciseToWorkoutBod
 async def remove_exercise_from_workout(workout_id: str, exercise_id: str, request: Request):
     conn = get_db()
     try:
-        conn.execute("DELETE FROM workout_exercises WHERE workout_id = ? AND exercise_id = ?", (workout_id, exercise_id))
+        conn.execute("DELETE FROM workout_exercises WHERE id = ? AND workout_id = ?", (exercise_id, workout_id))
         conn.execute("UPDATE workouts SET updated_at=? WHERE id=?", (datetime.utcnow().isoformat(), workout_id))
         conn.commit()
         row = conn.execute("SELECT * FROM workouts WHERE id = ?", (workout_id,)).fetchone()
@@ -562,14 +564,12 @@ async def add_exercise_to_session(session_id: str, body: AddExerciseToSessionBod
 async def remove_exercise_from_session(session_id: str, exercise_id: str):
     conn = get_db()
     try:
-        se = conn.execute(
-            "SELECT id FROM session_exercises WHERE session_id = ? AND exercise_id = ?",
-            (session_id, exercise_id),
-        ).fetchone()
-        if se:
-            conn.execute("DELETE FROM set_logs WHERE session_exercise_id = ?", (se["id"],))
-            conn.execute("DELETE FROM session_exercises WHERE id = ?", (se["id"],))
-            conn.commit()
+        conn.execute("DELETE FROM set_logs WHERE session_exercise_id = ?", (exercise_id,))
+        conn.execute(
+            "DELETE FROM session_exercises WHERE id = ? AND session_id = ?",
+            (exercise_id, session_id),
+        )
+        conn.commit()
         row = conn.execute("SELECT * FROM workout_sessions WHERE id = ?", (session_id,)).fetchone()
         session = row_to_dict(row)
     finally:
@@ -591,15 +591,15 @@ async def log_set(session_id: str, exercise_id: str, body: LogSetBody):
     conn = get_db()
     try:
         se = conn.execute(
-            "SELECT id FROM session_exercises WHERE session_id = ? AND exercise_id = ?",
-            (session_id, exercise_id),
+            "SELECT id FROM session_exercises WHERE id = ? AND session_id = ?",
+            (exercise_id, session_id),
         ).fetchone()
         if not se:
             raise HTTPException(status_code=404, detail="Exercise not in session")
         completed_at = body.completedAt or datetime.utcnow().isoformat()
         existing = conn.execute(
             "SELECT id FROM set_logs WHERE session_exercise_id = ? AND set_number = ?",
-            (se["id"], body.setNumber),
+            (exercise_id, body.setNumber),
         ).fetchone()
         if existing:
             conn.execute(
@@ -609,7 +609,7 @@ async def log_set(session_id: str, exercise_id: str, body: LogSetBody):
         else:
             conn.execute(
                 "INSERT INTO set_logs (id, session_exercise_id, set_number, reps, weight_kg, rest_seconds, completed_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (str(uuid.uuid4()), se["id"], body.setNumber, body.reps, body.weightKg, body.restSeconds, completed_at),
+                (str(uuid.uuid4()), exercise_id, body.setNumber, body.reps, body.weightKg, body.restSeconds, completed_at),
             )
         conn.commit()
         row = conn.execute("SELECT * FROM workout_sessions WHERE id = ?", (session_id,)).fetchone()
@@ -629,8 +629,46 @@ async def update_rest_time(session_id: str, exercise_id: str, body: UpdateRestTi
     conn = get_db()
     try:
         conn.execute(
-            "UPDATE session_exercises SET rest_seconds=? WHERE session_id=? AND exercise_id=?",
-            (body.restSeconds, session_id, exercise_id),
+            "UPDATE session_exercises SET rest_seconds=? WHERE id=? AND session_id=?",
+            (body.restSeconds, exercise_id, session_id),
+        )
+        conn.commit()
+        row = conn.execute("SELECT * FROM workout_sessions WHERE id = ?", (session_id,)).fetchone()
+        session = row_to_dict(row)
+    finally:
+        conn.close()
+    ex_map = {e["id"]: e for e in get_all_exercises()}
+    return make_session_response(session, ex_map)
+
+
+class UpdatePlannedSetsBody(BaseModel):
+    plannedSets: int
+
+
+@app.patch("/sessions/{session_id}/exercises/{exercise_id}/planned-sets")
+async def update_planned_sets(session_id: str, exercise_id: str, body: UpdatePlannedSetsBody):
+    conn = get_db()
+    try:
+        conn.execute(
+            "UPDATE session_exercises SET planned_sets=? WHERE id=? AND session_id=?",
+            (max(1, body.plannedSets), exercise_id, session_id),
+        )
+        conn.commit()
+        row = conn.execute("SELECT * FROM workout_sessions WHERE id = ?", (session_id,)).fetchone()
+        session = row_to_dict(row)
+    finally:
+        conn.close()
+    ex_map = {e["id"]: e for e in get_all_exercises()}
+    return make_session_response(session, ex_map)
+
+
+@app.delete("/sessions/{session_id}/exercises/{exercise_id}/sets/{set_number}")
+async def delete_set(session_id: str, exercise_id: str, set_number: int):
+    conn = get_db()
+    try:
+        conn.execute(
+            "DELETE FROM set_logs WHERE session_exercise_id = ? AND set_number = ?",
+            (exercise_id, set_number),
         )
         conn.commit()
         row = conn.execute("SELECT * FROM workout_sessions WHERE id = ?", (session_id,)).fetchone()

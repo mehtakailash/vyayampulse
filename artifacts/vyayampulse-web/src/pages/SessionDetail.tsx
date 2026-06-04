@@ -1,20 +1,34 @@
 import { useGetSession, useUpdateSession, useLogSet, useUpdateRestTime, useGetAiRestSuggestion, useAddExerciseToSession, useRemoveExerciseFromSession, getGetSessionQueryKey, useListExercises } from "@workspace/api-client-react";
 import { useParams, Link, useLocation } from "wouter";
-import { ArrowLeft, Check, Plus, Trash2, Timer, Sparkles, Minus, Loader2 } from "lucide-react";
+import { ArrowLeft, Check, Plus, Trash2, Timer, Sparkles, Minus, Loader2, X } from "lucide-react";
 import { format } from "date-fns";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 
+async function patchPlannedSets(sessionId: string, exerciseId: string, plannedSets: number) {
+  await fetch(`/api/sessions/${sessionId}/exercises/${exerciseId}/planned-sets`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ plannedSets }),
+  });
+}
+
+async function deleteSetLog(sessionId: string, exerciseId: string, setNumber: number) {
+  await fetch(`/api/sessions/${sessionId}/exercises/${exerciseId}/sets/${setNumber}`, {
+    method: "DELETE",
+  });
+}
+
 export default function SessionDetail() {
   const { id } = useParams();
   const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
   const { data: session, isLoading } = useGetSession(id!, { query: { enabled: !!id, queryKey: getGetSessionQueryKey(id!) } });
-  
+
   const updateSession = useUpdateSession();
   const addExercise = useAddExerciseToSession();
   const removeExercise = useRemoveExerciseFromSession();
@@ -22,21 +36,26 @@ export default function SessionDetail() {
   const updateRestTime = useUpdateRestTime();
   const getAiRest = useGetAiRestSuggestion();
 
-  const [activeExerciseId, setActiveExerciseId] = useState<string | null>(null);
   const [restRemaining, setRestRemaining] = useState<number>(0);
   const [aiSuggestion, setAiSuggestion] = useState<string | null>(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [pendingSetOps, setPendingSetOps] = useState<Set<string>>(new Set());
 
   const { data: allExercises } = useListExercises();
 
-  // Timer logic
   useEffect(() => {
     if (restRemaining > 0) {
       const timer = setInterval(() => setRestRemaining(r => r - 1), 1000);
       return () => clearInterval(timer);
     }
+    return undefined;
   }, [restRemaining]);
 
-  if (isLoading || !session) return <div className="animate-pulse h-64 bg-card rounded-lg flex items-center justify-center"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>;
+  if (isLoading || !session) return (
+    <div className="animate-pulse h-64 bg-card rounded-lg flex items-center justify-center">
+      <Loader2 className="w-8 h-8 animate-spin text-primary" />
+    </div>
+  );
 
   const isActive = !session.completedAt;
 
@@ -50,20 +69,40 @@ export default function SessionDetail() {
   };
 
   const handleLogSet = (exerciseId: string, setNumber: number, reps: number, weightKg: number, defaultRest: number, exerciseName: string, category: string, isCompound: boolean) => {
-    logSet.mutate({ id: id!, exerciseId, data: { setNumber, reps, weightKg, restSeconds: defaultRest } }, {
+    if (reps <= 0) return;
+    const key = `log-${exerciseId}-${setNumber}`;
+    setPendingSetOps(s => new Set(s).add(key));
+    logSet.mutate({ id: id!, exerciseId, data: { setNumber, reps, weightKg: weightKg || undefined, restSeconds: defaultRest } }, {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey(id!) });
         setRestRemaining(defaultRest);
+        setPendingSetOps(s => { const n = new Set(s); n.delete(key); return n; });
         getAiRest.mutate({ data: { exerciseName, exerciseCategory: category, setsCompleted: setNumber, totalSets: 5, lastSetReps: reps, isCompound } }, {
           onSuccess: (res) => {
             if (res.suggestedRestSeconds) {
               setRestRemaining(res.suggestedRestSeconds);
-              setAiSuggestion(res.reason);
+              setAiSuggestion(res.reason || null);
             }
           }
         });
-      }
+      },
+      onError: () => setPendingSetOps(s => { const n = new Set(s); n.delete(key); return n; })
     });
+  };
+
+  const handleDeleteSet = async (exerciseId: string, setNumber: number) => {
+    const key = `del-${exerciseId}-${setNumber}`;
+    setPendingSetOps(s => new Set(s).add(key));
+    await deleteSetLog(id!, exerciseId, setNumber);
+    await queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey(id!) });
+    setPendingSetOps(s => { const n = new Set(s); n.delete(key); return n; });
+  };
+
+  const handleChangePlannedSets = async (exerciseId: string, currentPlanned: number, delta: number, loggedCount: number) => {
+    const newCount = Math.max(loggedCount, currentPlanned + delta);
+    if (newCount === currentPlanned) return;
+    await patchPlannedSets(id!, exerciseId, newCount);
+    queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey(id!) });
   };
 
   return (
@@ -74,7 +113,7 @@ export default function SessionDetail() {
           Back
         </Link>
         {isActive && (
-          <Button variant="destructive" className="font-bold uppercase tracking-widest" onClick={handleFinishWorkout}>
+          <Button variant="destructive" className="font-bold uppercase tracking-widest" onClick={handleFinishWorkout} data-testid="button-finish-workout">
             Finish Workout
           </Button>
         )}
@@ -86,25 +125,23 @@ export default function SessionDetail() {
             <div className="text-sm font-bold uppercase tracking-widest opacity-80 flex items-center gap-2">
               <Timer className="w-4 h-4" /> Rest Timer
             </div>
-            <div className="text-6xl font-black tracking-tighter tabular-nums">
+            <div className="text-6xl font-black tracking-tighter tabular-nums" data-testid="text-rest-timer">
               {Math.floor(restRemaining / 60)}:{(restRemaining % 60).toString().padStart(2, '0')}
             </div>
-            
             <div className="flex gap-4">
-              <Button variant="outline" size="icon" className="bg-transparent border-primary-foreground/20 hover:bg-primary-foreground/10 text-primary-foreground" onClick={() => setRestRemaining(r => Math.max(0, r - 15))}>
+              <Button variant="outline" size="icon" className="bg-transparent border-primary-foreground/20 hover:bg-primary-foreground/10 text-primary-foreground" onClick={() => setRestRemaining(r => Math.max(0, r - 15))} data-testid="button-rest-minus15">
                 <Minus className="w-4 h-4" />
               </Button>
-              <Button variant="outline" className="bg-transparent border-primary-foreground/20 hover:bg-primary-foreground/10 text-primary-foreground font-bold uppercase tracking-wider" onClick={() => setRestRemaining(0)}>
+              <Button variant="outline" className="bg-transparent border-primary-foreground/20 hover:bg-primary-foreground/10 text-primary-foreground font-bold uppercase tracking-wider" onClick={() => setRestRemaining(0)} data-testid="button-rest-skip">
                 Skip
               </Button>
-              <Button variant="outline" size="icon" className="bg-transparent border-primary-foreground/20 hover:bg-primary-foreground/10 text-primary-foreground" onClick={() => setRestRemaining(r => r + 15)}>
+              <Button variant="outline" size="icon" className="bg-transparent border-primary-foreground/20 hover:bg-primary-foreground/10 text-primary-foreground" onClick={() => setRestRemaining(r => r + 15)} data-testid="button-rest-plus15">
                 <Plus className="w-4 h-4" />
               </Button>
             </div>
-
             {aiSuggestion && (
-              <div className="mt-4 p-3 bg-black/10 rounded-lg text-sm font-medium flex items-start gap-2 text-left">
-                <Sparkles className="w-5 h-5 shrink-0 text-yellow-300" />
+              <div className="mt-2 p-3 bg-black/10 rounded-lg text-sm font-medium flex items-start gap-2 text-left">
+                <Sparkles className="w-5 h-5 shrink-0 text-yellow-300 mt-0.5" />
                 <span className="opacity-90">{aiSuggestion}</span>
               </div>
             )}
@@ -113,84 +150,167 @@ export default function SessionDetail() {
       )}
 
       <div className="space-y-2">
-        <h1 className="text-3xl font-black uppercase tracking-tight">{session.name}</h1>
-        <div className="text-muted-foreground font-medium flex gap-4 text-sm">
+        <h1 className="text-3xl font-black uppercase tracking-tight" data-testid="text-session-name">{session.name}</h1>
+        <div className="text-muted-foreground font-medium flex gap-4 text-sm flex-wrap">
           <span>{format(new Date(session.startedAt), "MMM d, yyyy")}</span>
           {session.totalDurationMinutes && <span className="text-primary font-bold">{session.totalDurationMinutes} MIN</span>}
-          {!isActive && <span className="text-destructive font-bold">COMPLETED</span>}
+          {!isActive && <span className="text-green-500 font-bold">COMPLETED</span>}
         </div>
       </div>
 
       <div className="space-y-6">
-        {session.exercises.map((se) => (
-          <Card key={se.exerciseId} className="bg-card border-card-border overflow-hidden">
-            <div className="p-4 bg-muted/20 border-b border-card-border flex justify-between items-center">
-              <div>
-                <h3 className="font-bold uppercase text-lg">{se.exercise.name}</h3>
-                <span className="text-xs text-muted-foreground font-bold tracking-wider uppercase">{se.exercise.categoryName}</span>
+        {session.exercises.map((se) => {
+          const loggedCount = se.sets.length;
+          return (
+            <Card key={se.exerciseId} className="bg-card border-card-border overflow-hidden" data-testid={`card-exercise-${se.exerciseId}`}>
+              <div className="p-4 bg-muted/20 border-b border-card-border flex justify-between items-start gap-2">
+                <div className="min-w-0">
+                  <h3 className="font-bold uppercase text-lg leading-tight">{se.exercise.name}</h3>
+                  <span className="text-xs text-muted-foreground font-bold tracking-wider uppercase">{se.exercise.categoryName}</span>
+                </div>
+                {isActive && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="text-muted-foreground hover:text-destructive shrink-0"
+                    onClick={() => removeExercise.mutate(
+                      { id: id!, exerciseId: se.exerciseId },
+                      { onSuccess: () => queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey(id!) }) }
+                    )}
+                    data-testid={`button-remove-exercise-${se.exerciseId}`}
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </Button>
+                )}
               </div>
-              {isActive && (
-                <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive" onClick={() => removeExercise.mutate({ id: id!, exerciseId: se.exerciseId }, { onSuccess: () => queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey(id!) }) })}>
-                  <Trash2 className="w-4 h-4" />
-                </Button>
-              )}
-            </div>
 
-            <div className="p-4 space-y-4">
-              <div className="grid grid-cols-[1fr_2fr_2fr_1fr] gap-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-center">
-                <div>Set</div>
-                <div>Kg</div>
-                <div>Reps</div>
-                <div>Done</div>
-              </div>
+              <div className="p-4 space-y-3">
+                <div className="grid grid-cols-[1.5rem_1fr_1fr_2.5rem_2.5rem] gap-2 text-xs font-bold text-muted-foreground uppercase tracking-wider text-center">
+                  <div>#</div>
+                  <div>Kg</div>
+                  <div>Reps</div>
+                  <div></div>
+                  <div></div>
+                </div>
 
-              {Array.from({ length: Math.max(se.plannedSets, se.sets.length + (isActive ? 1 : 0)) }).map((_, i) => {
-                const setNumber = i + 1;
-                const existingSet = se.sets.find(s => s.setNumber === setNumber);
-                const isLogged = !!existingSet;
+                {Array.from({ length: se.plannedSets }).map((_, i) => {
+                  const setNumber = i + 1;
+                  const existingSet = se.sets.find(s => s.setNumber === setNumber);
+                  const isLogged = !!existingSet;
+                  const logKey = `log-${se.exerciseId}-${setNumber}`;
+                  const delKey = `del-${se.exerciseId}-${setNumber}`;
+                  const isPendingLog = pendingSetOps.has(logKey);
+                  const isPendingDel = pendingSetOps.has(delKey);
 
-                return (
-                  <div key={setNumber} className={`grid grid-cols-[1fr_2fr_2fr_1fr] gap-4 items-center text-center p-2 rounded-lg transition-colors ${isLogged ? 'bg-primary/10' : 'bg-muted/10'}`}>
-                    <div className="font-bold text-lg">{setNumber}</div>
-                    <div>
-                      <Input type="number" defaultValue={existingSet?.weightKg || se.plannedWeightKg || 0} className="h-10 text-center font-bold bg-background border-border" disabled={isLogged || !isActive} id={`weight-${se.exerciseId}-${setNumber}`} />
+                  return (
+                    <div
+                      key={setNumber}
+                      className={`grid grid-cols-[1.5rem_1fr_1fr_2.5rem_2.5rem] gap-2 items-center text-center p-2 rounded-lg transition-colors ${isLogged ? 'bg-primary/10' : 'bg-muted/10'}`}
+                      data-testid={`row-set-${se.exerciseId}-${setNumber}`}
+                    >
+                      <div className="font-bold text-sm">{setNumber}</div>
+                      <div>
+                        <Input
+                          type="number"
+                          min={0}
+                          step={0.5}
+                          defaultValue={existingSet?.weightKg ?? se.plannedWeightKg ?? 0}
+                          className="h-9 text-center font-bold bg-background border-border text-sm"
+                          disabled={isLogged || !isActive}
+                          id={`weight-${se.exerciseId}-${setNumber}`}
+                          data-testid={`input-weight-${se.exerciseId}-${setNumber}`}
+                        />
+                      </div>
+                      <div>
+                        <Input
+                          type="number"
+                          min={0}
+                          defaultValue={existingSet?.reps ?? se.plannedReps ?? 0}
+                          className="h-9 text-center font-bold bg-background border-border text-sm"
+                          disabled={isLogged || !isActive}
+                          id={`reps-${se.exerciseId}-${setNumber}`}
+                          data-testid={`input-reps-${se.exerciseId}-${setNumber}`}
+                        />
+                      </div>
+                      <div>
+                        {isLogged ? (
+                          <div className="flex justify-center text-primary">
+                            <Check className="w-5 h-5 stroke-[3]" />
+                          </div>
+                        ) : isActive ? (
+                          <Button
+                            size="icon"
+                            variant="secondary"
+                            className="w-full h-9 hover:bg-primary hover:text-primary-foreground transition-colors"
+                            disabled={isPendingLog}
+                            onClick={() => {
+                              const w = parseFloat((document.getElementById(`weight-${se.exerciseId}-${setNumber}`) as HTMLInputElement)?.value || "0") || 0;
+                              const r = parseInt((document.getElementById(`reps-${se.exerciseId}-${setNumber}`) as HTMLInputElement)?.value || "0") || 0;
+                              handleLogSet(se.exerciseId, setNumber, r, w, se.restSeconds || se.exercise.defaultRestSeconds || 90, se.exercise.name, se.exercise.categoryName || "", se.exercise.isCompound || false);
+                            }}
+                            data-testid={`button-log-set-${se.exerciseId}-${setNumber}`}
+                          >
+                            {isPendingLog ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+                          </Button>
+                        ) : (
+                          <div className="flex justify-center text-muted-foreground text-sm">—</div>
+                        )}
+                      </div>
+                      <div>
+                        {isLogged && isActive ? (
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="w-full h-9 text-muted-foreground hover:text-destructive"
+                            disabled={isPendingDel}
+                            onClick={() => handleDeleteSet(se.exerciseId, setNumber)}
+                            data-testid={`button-undo-set-${se.exerciseId}-${setNumber}`}
+                          >
+                            {isPendingDel ? <Loader2 className="w-3 h-3 animate-spin" /> : <X className="w-4 h-4" />}
+                          </Button>
+                        ) : <div />}
+                      </div>
                     </div>
-                    <div>
-                      <Input type="number" defaultValue={existingSet?.reps || se.plannedReps || 0} className="h-10 text-center font-bold bg-background border-border" disabled={isLogged || !isActive} id={`reps-${se.exerciseId}-${setNumber}`} />
-                    </div>
-                    <div>
-                      {isLogged ? (
-                        <div className="flex justify-center text-primary">
-                          <Check className="w-6 h-6 stroke-[3]" />
-                        </div>
-                      ) : isActive ? (
-                        <Button 
-                          size="icon" 
-                          variant="secondary"
-                          className="w-full h-10 hover:bg-primary hover:text-primary-foreground transition-colors"
-                          onClick={() => {
-                            const w = parseFloat((document.getElementById(`weight-${se.exerciseId}-${setNumber}`) as HTMLInputElement).value) || 0;
-                            const r = parseInt((document.getElementById(`reps-${se.exerciseId}-${setNumber}`) as HTMLInputElement).value) || 0;
-                            handleLogSet(se.exerciseId, setNumber, r, w, se.restSeconds || se.exercise.defaultRestSeconds, se.exercise.name, se.exercise.categoryName, se.exercise.isCompound);
-                          }}
-                        >
-                          <Check className="w-5 h-5" />
-                        </Button>
-                      ) : (
-                        <div className="flex justify-center text-muted-foreground">-</div>
-                      )}
+                  );
+                })}
+
+                {isActive && (
+                  <div className="flex items-center justify-between pt-1 border-t border-card-border mt-2">
+                    <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
+                      {se.plannedSets} set{se.plannedSets !== 1 ? 's' : ''} planned
+                    </span>
+                    <div className="flex gap-2">
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        className="h-7 w-7"
+                        disabled={se.plannedSets <= loggedCount || se.plannedSets <= 1}
+                        onClick={() => handleChangePlannedSets(se.exerciseId, se.plannedSets, -1, loggedCount)}
+                        data-testid={`button-sets-minus-${se.exerciseId}`}
+                      >
+                        <Minus className="w-3 h-3" />
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        className="h-7 w-7"
+                        onClick={() => handleChangePlannedSets(se.exerciseId, se.plannedSets, +1, loggedCount)}
+                        data-testid={`button-sets-plus-${se.exerciseId}`}
+                      >
+                        <Plus className="w-3 h-3" />
+                      </Button>
                     </div>
                   </div>
-                );
-              })}
-            </div>
-          </Card>
-        ))}
+                )}
+              </div>
+            </Card>
+          );
+        })}
 
         {isActive && (
-          <Dialog>
+          <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
             <DialogTrigger asChild>
-              <Button className="w-full h-14 border-dashed uppercase font-black tracking-widest gap-2" variant="outline">
+              <Button className="w-full h-14 border-dashed uppercase font-black tracking-widest gap-2" variant="outline" data-testid="button-add-exercise">
                 <Plus className="w-5 h-5" />
                 Add Exercise
               </Button>
@@ -201,11 +321,17 @@ export default function SessionDetail() {
               </DialogHeader>
               <div className="space-y-2 mt-4">
                 {allExercises?.map(ex => (
-                  <div key={ex.id} className="flex justify-between items-center p-3 bg-muted/20 rounded-lg hover:bg-muted/40 cursor-pointer transition-colors" onClick={() => {
-                    addExercise.mutate({ id: id!, data: { exerciseId: ex.id, plannedSets: ex.defaultSets, plannedReps: ex.defaultReps, restSeconds: ex.defaultRestSeconds } }, {
-                      onSuccess: () => queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey(id!) })
-                    });
-                  }}>
+                  <div
+                    key={ex.id}
+                    className="flex justify-between items-center p-3 bg-muted/20 rounded-lg hover:bg-muted/40 cursor-pointer transition-colors"
+                    data-testid={`item-exercise-${ex.id}`}
+                    onClick={() => {
+                      addExercise.mutate(
+                        { id: id!, data: { exerciseId: ex.id, plannedSets: ex.defaultSets, plannedReps: ex.defaultReps, restSeconds: ex.defaultRestSeconds } },
+                        { onSuccess: () => { queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey(id!) }); setDialogOpen(false); } }
+                      );
+                    }}
+                  >
                     <div>
                       <div className="font-bold uppercase">{ex.name}</div>
                       <div className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{ex.categoryName}</div>

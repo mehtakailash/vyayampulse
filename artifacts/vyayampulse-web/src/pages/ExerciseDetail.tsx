@@ -6,7 +6,7 @@ import { ArrowLeft, Plus } from "lucide-react";
 
 export default function ExerciseDetail() {
   const { id } = useParams();
-  const { data: ex, isLoading } = useGetExercise(id!, { query: { enabled: !!id } });
+  const { data: ex, isLoading } = useGetExercise(id!, { query: { enabled: !!id, queryKey: ["getExercise", id!] } });
 
   if (isLoading || !ex) return <div className="animate-pulse h-64 bg-card rounded-lg" />;
 
