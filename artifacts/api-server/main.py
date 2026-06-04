@@ -600,7 +600,7 @@ class LogSetBody(BaseModel):
     setNumber: int
     reps: int
     weightKg: Optional[float] = None
-    restSeconds: int = 90
+    restSeconds: int = 60
     completedAt: Optional[str] = None
 
 

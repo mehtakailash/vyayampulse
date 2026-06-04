@@ -1,7 +1,7 @@
 import { useGetSession, useUpdateSession, useLogSet, useUpdateRestTime, useGetAiRestSuggestion, useAddExerciseToSession, useRemoveExerciseFromSession, getGetSessionQueryKey, useListExercises } from "@workspace/api-client-react";
 import { Badge } from "@/components/ui/badge";
 import { useParams, Link, useLocation } from "wouter";
-import { ArrowLeft, Check, Plus, Trash2, Timer, Sparkles, Minus, Loader2, X } from "lucide-react";
+import { ArrowLeft, Check, Plus, Trash2, Timer, Sparkles, Minus, Loader2, X, ChevronDown, ChevronUp } from "lucide-react";
 import { format } from "date-fns";
 import { useState, useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -38,6 +38,7 @@ export default function SessionDetail() {
   const getAiRest = useGetAiRestSuggestion();
 
   const [restRemaining, setRestRemaining] = useState<number>(0);
+  const [timerMinimized, setTimerMinimized] = useState(false);
   const [aiSuggestion, setAiSuggestion] = useState<string | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [pendingSetOps, setPendingSetOps] = useState<Set<string>>(new Set());
@@ -121,33 +122,66 @@ export default function SessionDetail() {
       </header>
 
       {restRemaining > 0 && (
-        <Card className="fixed bottom-[80px] left-4 right-4 md:left-auto md:right-8 md:bottom-8 md:w-96 p-6 bg-primary text-primary-foreground border-none shadow-2xl z-50 animate-in slide-in-from-bottom-4">
-          <div className="flex flex-col items-center text-center space-y-4">
-            <div className="text-sm font-bold uppercase tracking-widest opacity-80 flex items-center gap-2">
-              <Timer className="w-4 h-4" /> Rest Timer
-            </div>
-            <div className="text-6xl font-black tracking-tighter tabular-nums" data-testid="text-rest-timer">
-              {Math.floor(restRemaining / 60)}:{(restRemaining % 60).toString().padStart(2, '0')}
-            </div>
-            <div className="flex gap-4">
-              <Button variant="outline" size="icon" className="bg-transparent border-primary-foreground/20 hover:bg-primary-foreground/10 text-primary-foreground" onClick={() => setRestRemaining(r => Math.max(0, r - 15))} data-testid="button-rest-minus15">
-                <Minus className="w-4 h-4" />
-              </Button>
-              <Button variant="outline" className="bg-transparent border-primary-foreground/20 hover:bg-primary-foreground/10 text-primary-foreground font-bold uppercase tracking-wider" onClick={() => setRestRemaining(0)} data-testid="button-rest-skip">
-                Skip
-              </Button>
-              <Button variant="outline" size="icon" className="bg-transparent border-primary-foreground/20 hover:bg-primary-foreground/10 text-primary-foreground" onClick={() => setRestRemaining(r => r + 15)} data-testid="button-rest-plus15">
-                <Plus className="w-4 h-4" />
-              </Button>
-            </div>
-            {aiSuggestion && (
-              <div className="mt-2 p-3 bg-black/10 rounded-lg text-sm font-medium flex items-start gap-2 text-left">
-                <Sparkles className="w-5 h-5 shrink-0 text-yellow-300 mt-0.5" />
-                <span className="opacity-90">{aiSuggestion}</span>
-              </div>
-            )}
+        timerMinimized ? (
+          /* ── Compact pill ── */
+          <div
+            className="fixed bottom-[72px] left-1/2 -translate-x-1/2 z-50 animate-in slide-in-from-bottom-2"
+            data-testid="timer-minimized"
+          >
+            <button
+              onClick={() => setTimerMinimized(false)}
+              className="flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-full shadow-2xl font-black text-sm uppercase tracking-widest"
+            >
+              <Timer className="w-4 h-4" />
+              <span className="tabular-nums" data-testid="text-rest-timer">
+                {Math.floor(restRemaining / 60)}:{(restRemaining % 60).toString().padStart(2, '0')}
+              </span>
+              <ChevronUp className="w-4 h-4 opacity-70" />
+            </button>
           </div>
-        </Card>
+        ) : (
+          /* ── Full card ── */
+          <Card className="fixed bottom-[80px] left-4 right-4 md:left-auto md:right-8 md:bottom-8 md:w-96 p-5 bg-primary text-primary-foreground border-none shadow-2xl z-50 animate-in slide-in-from-bottom-4">
+            <div className="flex flex-col items-center text-center space-y-3">
+              <div className="flex items-center justify-between w-full">
+                <div className="text-xs font-bold uppercase tracking-widest opacity-70 flex items-center gap-1.5">
+                  <Timer className="w-3.5 h-3.5" /> Rest Timer
+                </div>
+                <button
+                  onClick={() => setTimerMinimized(true)}
+                  className="opacity-70 hover:opacity-100 transition-opacity"
+                  data-testid="button-timer-minimize"
+                  aria-label="Minimise timer"
+                >
+                  <ChevronDown className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="text-6xl font-black tracking-tighter tabular-nums" data-testid="text-rest-timer">
+                {Math.floor(restRemaining / 60)}:{(restRemaining % 60).toString().padStart(2, '0')}
+              </div>
+
+              <div className="flex gap-3 w-full justify-center">
+                <Button variant="outline" size="icon" className="bg-transparent border-primary-foreground/20 hover:bg-primary-foreground/10 text-primary-foreground" onClick={() => setRestRemaining(r => Math.max(0, r - 15))} data-testid="button-rest-minus15">
+                  <Minus className="w-4 h-4" />
+                </Button>
+                <Button variant="outline" className="flex-1 max-w-[90px] bg-transparent border-primary-foreground/20 hover:bg-primary-foreground/10 text-primary-foreground font-bold uppercase tracking-wider" onClick={() => setRestRemaining(0)} data-testid="button-rest-skip">
+                  Skip
+                </Button>
+                <Button variant="outline" size="icon" className="bg-transparent border-primary-foreground/20 hover:bg-primary-foreground/10 text-primary-foreground" onClick={() => setRestRemaining(r => r + 15)} data-testid="button-rest-plus15">
+                  <Plus className="w-4 h-4" />
+                </Button>
+              </div>
+
+              {aiSuggestion && (
+                <div className="p-3 bg-black/10 rounded-lg text-sm font-medium flex items-start gap-2 text-left w-full">
+                  <Sparkles className="w-4 h-4 shrink-0 text-yellow-300 mt-0.5" />
+                  <span className="opacity-90">{aiSuggestion}</span>
+                </div>
+              )}
+            </div>
+          </Card>
+        )
       )}
 
       <div className="space-y-2">
@@ -261,7 +295,7 @@ export default function SessionDetail() {
                             onClick={() => {
                               const w = parseFloat((document.getElementById(`weight-${se.exerciseId}-${setNumber}`) as HTMLInputElement)?.value || "0") || 0;
                               const r = parseInt((document.getElementById(`reps-${se.exerciseId}-${setNumber}`) as HTMLInputElement)?.value || "0") || 0;
-                              handleLogSet(se.exerciseId, setNumber, r, w, se.restSeconds || se.exercise.defaultRestSeconds || 90, se.exercise.name, se.exercise.categoryName || "", se.exercise.isCompound || false);
+                              handleLogSet(se.exerciseId, setNumber, r, w, se.restSeconds || se.exercise.defaultRestSeconds || 60, se.exercise.name, se.exercise.categoryName || "", se.exercise.isCompound || false);
                             }}
                             data-testid={`button-log-set-${se.exerciseId}-${setNumber}`}
                           >
