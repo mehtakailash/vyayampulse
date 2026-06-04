@@ -41,6 +41,7 @@ export default function SessionDetail() {
   const [timerMinimized, setTimerMinimized] = useState(false);
   const [aiSuggestion, setAiSuggestion] = useState<string | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [openExerciseId, setOpenExerciseId] = useState<string | null>(null);
   const [pendingSetOps, setPendingSetOps] = useState<Set<string>>(new Set());
 
   const { data: allExercises } = useListExercises();
@@ -185,7 +186,11 @@ export default function SessionDetail() {
       )}
 
       <div className="space-y-2">
-        <h1 className="text-3xl font-black uppercase tracking-tight" data-testid="text-session-name">{session.name}</h1>
+        <h1 className="text-3xl font-black uppercase tracking-tight" data-testid="text-session-name">
+          {(!session.name || session.name === "Empty Session")
+            ? format(new Date(session.startedAt), "EEE, MMM d")
+            : session.name}
+        </h1>
         {session.exercises.length > 0 && (() => {
           const seen = new Set<string>();
           const cats = session.exercises
@@ -210,30 +215,50 @@ export default function SessionDetail() {
       <div className="space-y-6">
         {session.exercises.map((se) => {
           const loggedCount = se.sets.length;
+          const isOpen = openExerciseId === se.exerciseId;
           return (
             <Card key={se.exerciseId} className="bg-card border-card-border overflow-hidden" data-testid={`card-exercise-${se.exerciseId}`}>
-              <div className="p-4 bg-muted/20 border-b border-card-border flex justify-between items-start gap-2">
-                <div className="min-w-0">
+              {/* Clickable header — toggles accordion */}
+              <div
+                className="p-4 flex justify-between items-center gap-2 cursor-pointer select-none"
+                onClick={() => setOpenExerciseId(isOpen ? null : se.exerciseId)}
+                data-testid={`header-exercise-${se.exerciseId}`}
+              >
+                <div className="min-w-0 flex-1">
                   <h3 className="font-bold uppercase text-lg leading-tight">{se.exercise.name}</h3>
-                  <span className="text-xs text-muted-foreground font-bold tracking-wider uppercase">{se.exercise.categoryName}</span>
-                </div>
-                {isActive && (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="text-muted-foreground hover:text-destructive shrink-0"
-                    onClick={() => removeExercise.mutate(
-                      { id: id!, exerciseId: se.exerciseId },
-                      { onSuccess: () => queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey(id!) }) }
+                  <div className="flex items-center gap-2 mt-0.5">
+                    <span className="text-xs text-muted-foreground font-bold tracking-wider uppercase">{se.exercise.categoryName}</span>
+                    {loggedCount > 0 && (
+                      <span className="text-xs font-black text-primary">{loggedCount}/{se.plannedSets} sets</span>
                     )}
-                    data-testid={`button-remove-exercise-${se.exerciseId}`}
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </Button>
-                )}
+                    {loggedCount === 0 && (
+                      <span className="text-xs text-muted-foreground">{se.plannedSets} sets planned</span>
+                    )}
+                  </div>
+                </div>
+                <div className="flex items-center gap-1 shrink-0">
+                  {isActive && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="text-muted-foreground hover:text-destructive"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        removeExercise.mutate(
+                          { id: id!, exerciseId: se.exerciseId },
+                          { onSuccess: () => queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey(id!) }) }
+                        );
+                      }}
+                      data-testid={`button-remove-exercise-${se.exerciseId}`}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
+                  )}
+                  <ChevronDown className={`w-5 h-5 text-muted-foreground transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
+                </div>
               </div>
 
-              <div className="p-4 space-y-3">
+              {isOpen && <div className="border-t border-card-border p-4 space-y-3">
                 <div className="grid grid-cols-[1.5rem_1fr_1fr_2.5rem_2.5rem] gap-2 text-xs font-bold text-muted-foreground uppercase tracking-wider text-center">
                   <div>#</div>
                   <div>Kg</div>
@@ -351,7 +376,7 @@ export default function SessionDetail() {
                     </div>
                   </div>
                 )}
-              </div>
+              </div>}
             </Card>
           );
         })}
