@@ -55,7 +55,7 @@ export default function ExercisesScreen() {
         keyExtractor={item => item?.id ?? "__all__"}
         showsHorizontalScrollIndicator={false}
         style={{ flexShrink: 0 }}
-        contentContainerStyle={{ paddingHorizontal: 16, gap: 8, paddingBottom: 16, alignItems: "center" }}
+        contentContainerStyle={{ paddingHorizontal: 16, gap: 8, paddingTop: 2, paddingBottom: 14 }}
         renderItem={({ item }) => {
           const isActive = category === (item?.id ?? null);
           return (
