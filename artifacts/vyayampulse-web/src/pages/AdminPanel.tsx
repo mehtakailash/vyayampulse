@@ -60,36 +60,6 @@ export default function AdminPanel() {
         <h1 className="text-3xl font-black tracking-tight uppercase">Admin Panel</h1>
       </div>
 
-      {/* Active Users */}
-      <section className="space-y-3">
-        <h2 className="text-xs font-black uppercase tracking-widest text-muted-foreground flex items-center gap-2">
-          <TrendingUp className="w-3.5 h-3.5" /> Active Users
-        </h2>
-        <p className="text-xs text-muted-foreground -mt-1">Distinct users who logged a workout session</p>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <StatCard label="Daily" value={stats?.activeUsers.daily} sublabel="Last 24 h" icon={TrendingUp} accent />
-          <StatCard label="Weekly" value={stats?.activeUsers.weekly} sublabel="Last 7 days" icon={TrendingUp} />
-          <StatCard label="Monthly" value={stats?.activeUsers.monthly} sublabel="Last 30 days" icon={TrendingUp} />
-          <StatCard label="Yearly" value={stats?.activeUsers.yearly} sublabel="Last 365 days" icon={TrendingUp} />
-        </div>
-      </section>
-
-      {/* New Sign-ups */}
-      <section className="space-y-3">
-        <h2 className="text-xs font-black uppercase tracking-widest text-muted-foreground flex items-center gap-2">
-          <UserPlus className="w-3.5 h-3.5" /> New Sign-ups
-        </h2>
-        <p className="text-xs text-muted-foreground -mt-1">
-          New accounts created &nbsp;·&nbsp; Total: <span className="font-bold text-foreground">{stats?.totalUsers ?? "—"}</span>
-        </p>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <StatCard label="Today" value={stats?.newUsers.daily} sublabel="Last 24 h" icon={UserPlus} accent />
-          <StatCard label="This Week" value={stats?.newUsers.weekly} sublabel="Last 7 days" icon={UserPlus} />
-          <StatCard label="This Month" value={stats?.newUsers.monthly} sublabel="Last 30 days" icon={UserPlus} />
-          <StatCard label="This Year" value={stats?.newUsers.yearly} sublabel="Last 365 days" icon={UserPlus} />
-        </div>
-      </section>
-
       {/* User list */}
       <section className="space-y-3">
         <h2 className="text-xs font-black uppercase tracking-widest text-muted-foreground flex items-center gap-2">
@@ -167,6 +137,36 @@ export default function AdminPanel() {
       <p className="text-xs text-muted-foreground">
         Admins can promote or revoke other users. You cannot revoke your own admin status.
       </p>
+
+      {/* Active Users */}
+      <section className="space-y-3">
+        <h2 className="text-xs font-black uppercase tracking-widest text-muted-foreground flex items-center gap-2">
+          <TrendingUp className="w-3.5 h-3.5" /> Active Users
+        </h2>
+        <p className="text-xs text-muted-foreground -mt-1">Distinct users who logged a workout session</p>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <StatCard label="Daily" value={stats?.activeUsers.daily} sublabel="Last 24 h" icon={TrendingUp} accent />
+          <StatCard label="Weekly" value={stats?.activeUsers.weekly} sublabel="Last 7 days" icon={TrendingUp} />
+          <StatCard label="Monthly" value={stats?.activeUsers.monthly} sublabel="Last 30 days" icon={TrendingUp} />
+          <StatCard label="Yearly" value={stats?.activeUsers.yearly} sublabel="Last 365 days" icon={TrendingUp} />
+        </div>
+      </section>
+
+      {/* New Sign-ups */}
+      <section className="space-y-3">
+        <h2 className="text-xs font-black uppercase tracking-widest text-muted-foreground flex items-center gap-2">
+          <UserPlus className="w-3.5 h-3.5" /> New Sign-ups
+        </h2>
+        <p className="text-xs text-muted-foreground -mt-1">
+          New accounts created &nbsp;·&nbsp; Total: <span className="font-bold text-foreground">{stats?.totalUsers ?? "—"}</span>
+        </p>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <StatCard label="Today" value={stats?.newUsers.daily} sublabel="Last 24 h" icon={UserPlus} accent />
+          <StatCard label="This Week" value={stats?.newUsers.weekly} sublabel="Last 7 days" icon={UserPlus} />
+          <StatCard label="This Month" value={stats?.newUsers.monthly} sublabel="Last 30 days" icon={UserPlus} />
+          <StatCard label="This Year" value={stats?.newUsers.yearly} sublabel="Last 365 days" icon={UserPlus} />
+        </div>
+      </section>
     </div>
   );
 }
