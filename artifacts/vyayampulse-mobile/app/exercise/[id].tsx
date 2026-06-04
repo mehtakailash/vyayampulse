@@ -3,9 +3,9 @@ import {
   View, Text, StyleSheet, ScrollView, ActivityIndicator, Platform,
 } from "react-native";
 import { useLocalSearchParams } from "expo-router";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useGetExercise } from "@workspace/api-client-react";
 import { useColors } from "@/hooks/useColors";
+import MuscleDiagram from "@/components/MuscleDiagram";
 
 const DIFFICULTY_COLOR: Record<string, string> = {
   beginner: "#4ade80",
@@ -16,7 +16,6 @@ const DIFFICULTY_COLOR: Record<string, string> = {
 export default function ExerciseDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const colors = useColors();
-  const insets = useSafeAreaInsets();
   const { data: exercise, isLoading } = useGetExercise(id!);
   const s = makeStyles(colors);
 
@@ -61,13 +60,18 @@ export default function ExerciseDetailScreen() {
         <Text style={s.cardBody}>{exercise.description}</Text>
       </View>
 
-      {/* Muscles */}
+      {/* Muscle impact diagram */}
       {exercise.muscleGroups.length > 0 && (
         <View style={s.card}>
           <Text style={s.cardTitle}>Muscles Worked</Text>
+          <View style={s.diagramWrap}>
+            <MuscleDiagram muscleGroups={exercise.muscleGroups} />
+          </View>
           <View style={s.badgeRow}>
             {exercise.muscleGroups.map(m => (
-              <View key={m} style={s.badge}><Text style={s.badgeText}>{m}</Text></View>
+              <View key={m} style={s.badge}>
+                <Text style={s.badgeText}>{m}</Text>
+              </View>
             ))}
           </View>
         </View>
@@ -77,13 +81,11 @@ export default function ExerciseDetailScreen() {
       <View style={s.card}>
         <Text style={s.cardTitle}>Equipment</Text>
         <Text style={s.cardBody}>{exercise.equipment}</Text>
-        <View style={s.badgeRow}>
-          {exercise.isCompound && (
-            <View style={[s.badge, { backgroundColor: colors.primary + "22" }]}>
-              <Text style={[s.badgeText, { color: colors.primary }]}>COMPOUND</Text>
-            </View>
-          )}
-        </View>
+        {exercise.isCompound && (
+          <View style={[s.badge, { backgroundColor: colors.primary + "22", marginTop: 10 }]}>
+            <Text style={[s.badgeText, { color: colors.primary }]}>COMPOUND MOVEMENT</Text>
+          </View>
+        )}
       </View>
     </ScrollView>
   );
@@ -98,12 +100,13 @@ function makeStyles(colors: ReturnType<typeof import("@/hooks/useColors").useCol
     statsRow: { flexDirection: "row", gap: 10, marginBottom: 20 },
     stat: { flex: 1, backgroundColor: colors.card, borderRadius: colors.radius, borderWidth: 1, borderColor: colors.border, padding: 12, alignItems: "center", gap: 4 },
     statVal: { fontSize: 20, fontFamily: "Inter_700Bold", color: colors.foreground },
-    statLabel: { fontSize: 9, fontFamily: "Inter_700Bold", color: colors.mutedForeground, letterSpacing: 1.5 },
+    statLabel: { fontSize: 9, fontFamily: "Inter_700Bold", color: colors.mutedForeground, letterSpacing: 1 },
     card: { backgroundColor: colors.card, borderRadius: colors.radius, borderWidth: 1, borderColor: colors.border, padding: 16, marginBottom: 12 },
-    cardTitle: { fontSize: 11, fontFamily: "Inter_700Bold", color: colors.mutedForeground, letterSpacing: 2, textTransform: "uppercase", marginBottom: 8 },
+    cardTitle: { fontSize: 11, fontFamily: "Inter_700Bold", color: colors.mutedForeground, letterSpacing: 1.5, textTransform: "uppercase", marginBottom: 12 },
     cardBody: { fontSize: 14, fontFamily: "Inter_400Regular", color: colors.foreground, lineHeight: 22 },
-    badgeRow: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 8 },
-    badge: { backgroundColor: colors.secondary, borderRadius: 4, paddingHorizontal: 8, paddingVertical: 3 },
-    badgeText: { fontSize: 11, fontFamily: "Inter_600SemiBold", color: colors.mutedForeground, textTransform: "uppercase", letterSpacing: 0.8 },
+    diagramWrap: { alignItems: "center", marginBottom: 12 },
+    badgeRow: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+    badge: { backgroundColor: colors.secondary, borderRadius: 4, paddingHorizontal: 10, paddingVertical: 4 },
+    badgeText: { fontSize: 11, fontFamily: "Inter_600SemiBold", color: colors.mutedForeground },
   });
 }
