@@ -54,7 +54,7 @@ export default function ExercisesScreen() {
         data={[null, ...(categories ?? [])]}
         keyExtractor={item => item?.id ?? "__all__"}
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ paddingHorizontal: 16, gap: 8, paddingBottom: 12 }}
+        contentContainerStyle={{ paddingHorizontal: 16, gap: 8, paddingVertical: 4, paddingBottom: 12 }}
         renderItem={({ item }) => {
           const isActive = category === (item?.id ?? null);
           return (
@@ -121,7 +121,7 @@ function makeStyles(colors: ReturnType<typeof import("@/hooks/useColors").useCol
     title: { fontSize: 28, fontFamily: "Inter_700Bold", color: colors.foreground, paddingHorizontal: 16, marginBottom: 12, marginTop: Platform.OS === "web" ? 20 : 8 },
     searchBox: { flexDirection: "row", alignItems: "center", backgroundColor: colors.card, borderRadius: colors.radius, borderWidth: 1, borderColor: colors.border, marginHorizontal: 16, marginBottom: 12, paddingHorizontal: 12, gap: 8, height: 46 },
     searchInput: { flex: 1, fontFamily: "Inter_400Regular", fontSize: 14, color: colors.foreground },
-    pill: { paddingHorizontal: 16, paddingVertical: 9, borderRadius: 20, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
+    pill: { paddingHorizontal: 16, paddingVertical: 12, borderRadius: 20, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
     pillActive: { backgroundColor: colors.primary, borderColor: colors.primary },
     pillText: { fontFamily: "Inter_600SemiBold", fontSize: 13, color: colors.mutedForeground },
     pillTextActive: { color: colors.primaryForeground },
