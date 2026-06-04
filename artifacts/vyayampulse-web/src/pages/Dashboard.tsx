@@ -61,7 +61,7 @@ export default function Dashboard() {
         <Link href="/session" className="block">
           <Button className="w-full h-16 text-lg font-black uppercase tracking-widest gap-2">
             <Plus className="w-6 h-6" />
-            Start Empty Session
+            Start New Workout
           </Button>
         </Link>
       </div>

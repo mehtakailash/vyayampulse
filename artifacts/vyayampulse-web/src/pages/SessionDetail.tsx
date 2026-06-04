@@ -1,7 +1,7 @@
-import { useGetSession, useUpdateSession, useLogSet, useUpdateRestTime, useGetAiRestSuggestion, useAddExerciseToSession, useRemoveExerciseFromSession, getGetSessionQueryKey, getListSessionsQueryKey, useListExercises, useDeleteSession } from "@workspace/api-client-react";
+import { useGetSession, useUpdateSession, useLogSet, useUpdateRestTime, useGetAiRestSuggestion, useAddExerciseToSession, useRemoveExerciseFromSession, getGetSessionQueryKey, getListSessionsQueryKey, useListExercises, useDeleteSession, useListSessions } from "@workspace/api-client-react";
 import { Badge } from "@/components/ui/badge";
 import { useParams, Link, useLocation } from "wouter";
-import { ArrowLeft, Check, Plus, Trash2, Timer, Sparkles, Minus, Loader2, X, ChevronDown, ChevronUp } from "lucide-react";
+import { ArrowLeft, Check, Plus, Trash2, Timer, Sparkles, Minus, Loader2, X, ChevronDown, ChevronUp, History, Dumbbell, CopyPlus } from "lucide-react";
 import { format } from "date-fns";
 import { useState, useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -44,8 +44,11 @@ export default function SessionDetail() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [openExerciseId, setOpenExerciseId] = useState<string | null>(null);
   const [pendingSetOps, setPendingSetOps] = useState<Set<string>>(new Set());
+  const [addTab, setAddTab] = useState<"library" | "history">("library");
+  const [expandedPastSession, setExpandedPastSession] = useState<string | null>(null);
 
   const { data: allExercises } = useListExercises();
+  const { data: allSessions } = useListSessions();
 
   useEffect(() => {
     if (restRemaining > 0) {
@@ -109,6 +112,18 @@ export default function SessionDetail() {
     queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey(id!) });
   };
 
+  const handleAddExercise = (exId: string, defaultSets: number, defaultReps: number, defaultRest: number) => {
+    addExercise.mutate(
+      { id: id!, data: { exerciseId: exId, plannedSets: defaultSets, plannedReps: defaultReps, restSeconds: defaultRest } },
+      { onSuccess: () => queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey(id!) }) }
+    );
+  };
+
+  const addedExerciseIds = new Set(session.exercises.map(se => se.exercise.id));
+
+  // Past completed sessions (excluding current)
+  const pastSessions = (allSessions ?? []).filter(s => s.completedAt && s.id !== id);
+
   return (
     <div className="space-y-6 pb-24">
       <header className="flex justify-between items-center">
@@ -146,7 +161,6 @@ export default function SessionDetail() {
 
       {restRemaining > 0 && (
         timerMinimized ? (
-          /* ── Compact pill ── */
           <div
             className="fixed bottom-[72px] left-1/2 -translate-x-1/2 z-50 animate-in slide-in-from-bottom-2"
             data-testid="timer-minimized"
@@ -163,7 +177,6 @@ export default function SessionDetail() {
             </button>
           </div>
         ) : (
-          /* ── Full card ── */
           <Card className="fixed bottom-[80px] left-4 right-4 md:left-auto md:right-8 md:bottom-8 md:w-96 p-5 bg-primary text-primary-foreground border-none shadow-2xl z-50 animate-in slide-in-from-bottom-4">
             <div className="flex flex-col items-center text-center space-y-3">
               <div className="flex items-center justify-between w-full">
@@ -240,7 +253,6 @@ export default function SessionDetail() {
           const isOpen = openExerciseId === se.exerciseId;
           return (
             <Card key={se.exerciseId} className="bg-card border-card-border overflow-hidden" data-testid={`card-exercise-${se.exerciseId}`}>
-              {/* Clickable header — toggles accordion */}
               <div
                 className="p-4 flex justify-between items-center gap-2 cursor-pointer select-none"
                 onClick={() => setOpenExerciseId(isOpen ? null : se.exerciseId)}
@@ -378,12 +390,14 @@ export default function SessionDetail() {
                 {/* ── Active session view: planned sets grid ── */}
                 {isActive && (
                   <>
-                    <div className="grid grid-cols-[1.5rem_1fr_1fr_2.5rem_2.5rem] gap-2 text-xs font-bold text-muted-foreground uppercase tracking-wider text-center">
-                      <div>#</div>
-                      <div>Kg</div>
-                      <div>Reps</div>
-                      <div></div>
-                      <div></div>
+                    <div className="flex justify-between items-center mb-1">
+                      <div className="grid grid-cols-[1.5rem_1fr_1fr_2.5rem_2.5rem] gap-2 text-xs font-bold text-muted-foreground uppercase tracking-wider text-center flex-1">
+                        <div>#</div>
+                        <div>Kg</div>
+                        <div>Reps</div>
+                        <div></div>
+                        <div></div>
+                      </div>
                     </div>
 
                     {Array.from({ length: se.plannedSets }).map((_, i) => {
@@ -455,41 +469,35 @@ export default function SessionDetail() {
                                 className="w-full h-9 text-muted-foreground hover:text-destructive"
                                 disabled={isPendingDel}
                                 onClick={() => handleDeleteSet(se.exerciseId, setNumber)}
-                                data-testid={`button-undo-set-${se.exerciseId}-${setNumber}`}
+                                data-testid={`button-del-set-${se.exerciseId}-${setNumber}`}
                               >
                                 {isPendingDel ? <Loader2 className="w-3 h-3 animate-spin" /> : <X className="w-4 h-4" />}
                               </Button>
-                            ) : <div />}
+                            ) : null}
                           </div>
                         </div>
                       );
                     })}
 
-                    <div className="flex items-center justify-between pt-1 border-t border-card-border mt-2">
-                      <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
-                        {se.plannedSets} set{se.plannedSets !== 1 ? 's' : ''} planned
-                      </span>
-                      <div className="flex gap-2">
-                        <Button
-                          variant="outline"
-                          size="icon"
-                          className="h-7 w-7"
-                          disabled={se.plannedSets <= loggedCount || se.plannedSets <= 1}
-                          onClick={() => handleChangePlannedSets(se.exerciseId, se.plannedSets, -1, loggedCount)}
-                          data-testid={`button-sets-minus-${se.exerciseId}`}
-                        >
-                          <Minus className="w-3 h-3" />
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="icon"
-                          className="h-7 w-7"
-                          onClick={() => handleChangePlannedSets(se.exerciseId, se.plannedSets, +1, loggedCount)}
-                          data-testid={`button-sets-plus-${se.exerciseId}`}
-                        >
-                          <Plus className="w-3 h-3" />
-                        </Button>
-                      </div>
+                    <div className="flex items-center justify-center gap-3 pt-2 border-t border-card-border mt-2">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-muted-foreground font-bold gap-1"
+                        onClick={() => handleChangePlannedSets(se.exerciseId, se.plannedSets, -1, loggedCount)}
+                        disabled={se.plannedSets <= loggedCount}
+                      >
+                        <Minus className="w-3.5 h-3.5" /> Set
+                      </Button>
+                      <span className="text-xs text-muted-foreground font-bold uppercase tracking-wider">{se.plannedSets} sets</span>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-muted-foreground font-bold gap-1"
+                        onClick={() => handleChangePlannedSets(se.exerciseId, se.plannedSets, 1, loggedCount)}
+                      >
+                        <Plus className="w-3.5 h-3.5" /> Set
+                      </Button>
                     </div>
                   </>
                 )}
@@ -498,38 +506,172 @@ export default function SessionDetail() {
           );
         })}
 
+        {/* ── Add Exercise dialog (active session only) ── */}
         {isActive && (
-          <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+          <Dialog open={dialogOpen} onOpenChange={(open) => {
+            setDialogOpen(open);
+            if (!open) {
+              setAddTab("library");
+              setExpandedPastSession(null);
+            }
+          }}>
             <DialogTrigger asChild>
-              <Button className="w-full h-14 border-dashed uppercase font-black tracking-widest gap-2" variant="outline" data-testid="button-add-exercise">
+              <Button variant="outline" className="w-full h-14 border-dashed uppercase font-black tracking-widest gap-2" data-testid="button-add-exercise">
                 <Plus className="w-5 h-5" />
                 Add Exercise
               </Button>
             </DialogTrigger>
-            <DialogContent className="bg-card border-card-border sm:max-w-md max-h-[80vh] overflow-y-auto">
-              <DialogHeader>
-                <DialogTitle className="uppercase font-black tracking-tight">Select Exercise</DialogTitle>
+            <DialogContent className="bg-card border-card-border sm:max-w-md max-h-[85vh] flex flex-col p-0">
+              <DialogHeader className="px-5 pt-5 pb-0">
+                <DialogTitle className="uppercase font-black tracking-tight">Add Exercise</DialogTitle>
               </DialogHeader>
-              <div className="space-y-2 mt-4">
-                {allExercises?.map(ex => (
-                  <div
-                    key={ex.id}
-                    className="flex justify-between items-center p-3 bg-muted/20 rounded-lg hover:bg-muted/40 cursor-pointer transition-colors"
-                    data-testid={`item-exercise-${ex.id}`}
-                    onClick={() => {
-                      addExercise.mutate(
-                        { id: id!, data: { exerciseId: ex.id, plannedSets: ex.defaultSets, plannedReps: ex.defaultReps, restSeconds: ex.defaultRestSeconds } },
-                        { onSuccess: () => { queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey(id!) }); setDialogOpen(false); } }
+
+              {/* Tab bar */}
+              <div className="flex border-b border-card-border px-5 mt-4">
+                <button
+                  className={`flex items-center gap-1.5 pb-3 px-1 mr-5 text-sm font-black uppercase tracking-wider border-b-2 transition-colors ${addTab === "library" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+                  onClick={() => { setAddTab("library"); setExpandedPastSession(null); }}
+                >
+                  <Dumbbell className="w-3.5 h-3.5" />
+                  Library
+                </button>
+                <button
+                  className={`flex items-center gap-1.5 pb-3 px-1 text-sm font-black uppercase tracking-wider border-b-2 transition-colors ${addTab === "history" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+                  onClick={() => setAddTab("history")}
+                >
+                  <History className="w-3.5 h-3.5" />
+                  Past Session
+                </button>
+              </div>
+
+              {/* Content */}
+              <div className="overflow-y-auto flex-1 px-5 py-4 space-y-2">
+
+                {/* ── Library tab ── */}
+                {addTab === "library" && (
+                  <>
+                    {allExercises?.map(ex => {
+                      const alreadyAdded = addedExerciseIds.has(ex.id);
+                      return (
+                        <div
+                          key={ex.id}
+                          className={`flex justify-between items-center p-3 rounded-lg transition-colors ${alreadyAdded ? "bg-muted/10 opacity-50 cursor-not-allowed" : "bg-muted/20 hover:bg-muted/40 cursor-pointer"}`}
+                          onClick={() => {
+                            if (!alreadyAdded) handleAddExercise(ex.id, ex.defaultSets, ex.defaultReps, ex.defaultRestSeconds);
+                          }}
+                          data-testid={`item-exercise-${ex.id}`}
+                        >
+                          <div>
+                            <div className="font-bold uppercase">{ex.name}</div>
+                            <div className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{ex.categoryName}</div>
+                          </div>
+                          {alreadyAdded
+                            ? <span className="text-xs text-muted-foreground font-bold">Added</span>
+                            : <Plus className="w-5 h-5 text-primary" />}
+                        </div>
                       );
-                    }}
-                  >
-                    <div>
-                      <div className="font-bold uppercase">{ex.name}</div>
-                      <div className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{ex.categoryName}</div>
-                    </div>
-                    <Plus className="w-5 h-5 text-primary" />
-                  </div>
-                ))}
+                    })}
+                  </>
+                )}
+
+                {/* ── Past Session tab ── */}
+                {addTab === "history" && (
+                  <>
+                    {pastSessions.length === 0 && (
+                      <div className="text-center py-10 text-muted-foreground">
+                        <History className="w-10 h-10 mx-auto mb-3 opacity-20" />
+                        <p className="font-medium text-sm">No completed sessions yet.</p>
+                        <p className="text-xs mt-1">Finish a workout and it'll appear here.</p>
+                      </div>
+                    )}
+                    {pastSessions.map(ps => {
+                      const isExpanded = expandedPastSession === ps.id;
+                      const sessionName = (!ps.name || ps.name === "Empty Session")
+                        ? format(new Date(ps.startedAt), "EEE, MMM d")
+                        : ps.name;
+                      const seen = new Set<string>();
+                      const cats = (ps.exercises ?? [])
+                        .map((e: { exercise: { categoryName?: string | null } }) => e.exercise.categoryName)
+                        .filter((c: string | null | undefined): c is string => !!c && !seen.has(c) && !!seen.add(c));
+                      const pastExercises = ps.exercises ?? [];
+
+                      return (
+                        <div key={ps.id} className="rounded-lg border border-card-border overflow-hidden">
+                          {/* Session header */}
+                          <div
+                            className="p-3 flex justify-between items-center cursor-pointer hover:bg-muted/20 transition-colors"
+                            onClick={() => setExpandedPastSession(isExpanded ? null : ps.id)}
+                          >
+                            <div className="min-w-0">
+                              <div className="font-black uppercase text-sm">{sessionName}</div>
+                              <div className="flex flex-wrap gap-1 mt-1">
+                                {cats.length > 0
+                                  ? cats.map((c: string) => (
+                                      <span key={c} className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground bg-muted/30 px-1.5 py-0.5 rounded">{c}</span>
+                                    ))
+                                  : <span className="text-xs text-muted-foreground">No exercises</span>
+                                }
+                              </div>
+                            </div>
+                            <ChevronDown className={`w-4 h-4 text-muted-foreground transition-transform shrink-0 ml-2 ${isExpanded ? "rotate-180" : ""}`} />
+                          </div>
+
+                          {/* Exercises from this past session */}
+                          {isExpanded && pastExercises.length > 0 && (
+                            <div className="border-t border-card-border divide-y divide-card-border">
+                              {/* Copy all button */}
+                              {pastExercises.some((pe: { exercise: { id: string } }) => !addedExerciseIds.has(pe.exercise.id)) && (
+                                <div className="px-3 py-2 bg-muted/10">
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="w-full font-black uppercase tracking-wider gap-1.5 text-xs h-8"
+                                    onClick={() => {
+                                      pastExercises.forEach((pe: { exercise: { id: string; defaultSets: number; defaultReps: number; defaultRestSeconds: number } }) => {
+                                        if (!addedExerciseIds.has(pe.exercise.id)) {
+                                          handleAddExercise(pe.exercise.id, pe.exercise.defaultSets, pe.exercise.defaultReps, pe.exercise.defaultRestSeconds);
+                                        }
+                                      });
+                                    }}
+                                  >
+                                    <CopyPlus className="w-3.5 h-3.5" />
+                                    Copy All Exercises
+                                  </Button>
+                                </div>
+                              )}
+
+                              {pastExercises.map((pe: { exercise: { id: string; name: string; categoryName?: string | null; defaultSets: number; defaultReps: number; defaultRestSeconds: number }; plannedSets: number; plannedReps: number; restSeconds: number }) => {
+                                const alreadyAdded = addedExerciseIds.has(pe.exercise.id);
+                                return (
+                                  <div
+                                    key={pe.exercise.id}
+                                    className={`flex justify-between items-center px-3 py-2.5 transition-colors ${alreadyAdded ? "opacity-40 cursor-not-allowed" : "hover:bg-muted/20 cursor-pointer"}`}
+                                    onClick={() => {
+                                      if (!alreadyAdded) handleAddExercise(pe.exercise.id, pe.plannedSets || pe.exercise.defaultSets, pe.plannedReps || pe.exercise.defaultReps, pe.restSeconds || pe.exercise.defaultRestSeconds);
+                                    }}
+                                  >
+                                    <div>
+                                      <div className="font-bold uppercase text-sm">{pe.exercise.name}</div>
+                                      <div className="text-xs text-muted-foreground font-bold uppercase tracking-wider">
+                                        {pe.plannedSets} sets · {pe.plannedReps} reps
+                                      </div>
+                                    </div>
+                                    {alreadyAdded
+                                      ? <span className="text-xs text-muted-foreground font-bold shrink-0">Added</span>
+                                      : <Plus className="w-4 h-4 text-primary shrink-0" />}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+                          {isExpanded && pastExercises.length === 0 && (
+                            <div className="px-3 py-3 border-t border-card-border text-xs text-muted-foreground text-center">No exercises in this session</div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </>
+                )}
               </div>
             </DialogContent>
           </Dialog>
