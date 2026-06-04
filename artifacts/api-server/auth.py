@@ -157,6 +157,47 @@ def upsert_user(user_id: str, username: str, display_name: str, profile_image: s
         conn.close()
 
 
+def get_user_stats() -> dict:
+    conn = get_db()
+    try:
+        def count_active(interval_days: int) -> int:
+            row = conn.execute(
+                """SELECT COUNT(DISTINCT user_id) FROM workout_sessions
+                   WHERE user_id IS NOT NULL
+                     AND started_at >= datetime('now', ? || ' days')""",
+                (f"-{interval_days}",),
+            ).fetchone()
+            return row[0] if row else 0
+
+        def count_new_users(interval_days: int) -> int:
+            row = conn.execute(
+                """SELECT COUNT(*) FROM users
+                   WHERE created_at >= datetime('now', ? || ' days')""",
+                (f"-{interval_days}",),
+            ).fetchone()
+            return row[0] if row else 0
+
+        total = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+
+        return {
+            "activeUsers": {
+                "daily": count_active(1),
+                "weekly": count_active(7),
+                "monthly": count_active(30),
+                "yearly": count_active(365),
+            },
+            "newUsers": {
+                "daily": count_new_users(1),
+                "weekly": count_new_users(7),
+                "monthly": count_new_users(30),
+                "yearly": count_new_users(365),
+            },
+            "totalUsers": total,
+        }
+    finally:
+        conn.close()
+
+
 def update_user_profile(user_id: str, username: str = None, display_name: str = None):
     conn = get_db()
     try:

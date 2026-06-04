@@ -29,6 +29,19 @@ export interface AuthUserResponse {
   user: AuthUser | null;
 }
 
+export interface UserActivityWindow {
+  daily: number;
+  weekly: number;
+  monthly: number;
+  yearly: number;
+}
+
+export interface AdminStats {
+  activeUsers: UserActivityWindow;
+  newUsers: UserActivityWindow;
+  totalUsers: number;
+}
+
 export interface UpdateProfileRequest {
   username?: string | null;
   displayName?: string | null;

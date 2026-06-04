@@ -22,7 +22,7 @@ from auth import (
     get_user_by_id, create_guest_id, make_pkce,
     build_auth_url, exchange_code_for_user,
     set_admin_status, get_all_users, has_any_admin,
-    update_user_profile,
+    update_user_profile, get_user_stats,
 )
 from ai_service import get_rest_suggestion, get_workout_suggestions
 
@@ -208,6 +208,12 @@ def format_admin_user(u: dict) -> dict:
         "isAdmin": bool(u.get("is_admin", 0)),
         "createdAt": u.get("created_at", ""),
     }
+
+
+@app.get("/admin/stats")
+async def admin_stats(request: Request):
+    require_admin(request)
+    return get_user_stats()
 
 
 @app.get("/admin/users")

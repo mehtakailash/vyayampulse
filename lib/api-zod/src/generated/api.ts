@@ -31,6 +31,26 @@ export const GetCurrentAuthUserResponse = zod.object({
 
 
 /**
+ * @summary Get user activity statistics (admin only)
+ */
+export const GetAdminStatsResponse = zod.object({
+  "activeUsers": zod.object({
+  "daily": zod.number(),
+  "weekly": zod.number(),
+  "monthly": zod.number(),
+  "yearly": zod.number()
+}),
+  "newUsers": zod.object({
+  "daily": zod.number(),
+  "weekly": zod.number(),
+  "monthly": zod.number(),
+  "yearly": zod.number()
+}),
+  "totalUsers": zod.number()
+})
+
+
+/**
  * @summary Update the current user's username or display name
  */
 export const UpdateUserProfileBody = zod.object({
