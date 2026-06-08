@@ -120,6 +120,8 @@ def make_session_response(session: dict, exercise_map) -> dict:
         "notes": session.get("notes"),
         "totalDurationMinutes": duration,
         "isGuest": bool(session.get("is_guest")),
+        "pausedAt": session.get("paused_at"),
+        "pausedDurationSeconds": session.get("paused_duration_seconds") or 0,
     }
 
 
@@ -789,6 +791,55 @@ async def delete_session_endpoint(session_id: str):
     finally:
         conn.close()
     return {"success": True}
+
+
+@app.post("/sessions/{session_id}/pause")
+async def pause_session(session_id: str, request: Request):
+    conn = get_db()
+    try:
+        row = conn.execute("SELECT * FROM workout_sessions WHERE id = ?", (session_id,)).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Session not found")
+        session = row_to_dict(row)
+        if session.get("completed_at"):
+            raise HTTPException(status_code=400, detail="Session already completed")
+        if session.get("paused_at"):
+            raise HTTPException(status_code=400, detail="Session already paused")
+        now = datetime.utcnow().isoformat()
+        conn.execute("UPDATE workout_sessions SET paused_at = ? WHERE id = ?", (now, session_id))
+        conn.commit()
+        row = conn.execute("SELECT * FROM workout_sessions WHERE id = ?", (session_id,)).fetchone()
+        session = row_to_dict(row)
+    finally:
+        conn.close()
+    ex_map = {e["id"]: e for e in get_all_exercises()}
+    return make_session_response(session, ex_map)
+
+
+@app.post("/sessions/{session_id}/resume")
+async def resume_session(session_id: str, request: Request):
+    conn = get_db()
+    try:
+        row = conn.execute("SELECT * FROM workout_sessions WHERE id = ?", (session_id,)).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Session not found")
+        session = row_to_dict(row)
+        if not session.get("paused_at"):
+            raise HTTPException(status_code=400, detail="Session is not paused")
+        paused_at = datetime.fromisoformat(session["paused_at"])
+        extra = int((datetime.utcnow() - paused_at).total_seconds())
+        new_total = (session.get("paused_duration_seconds") or 0) + extra
+        conn.execute(
+            "UPDATE workout_sessions SET paused_at = NULL, paused_duration_seconds = ? WHERE id = ?",
+            (new_total, session_id),
+        )
+        conn.commit()
+        row = conn.execute("SELECT * FROM workout_sessions WHERE id = ?", (session_id,)).fetchone()
+        session = row_to_dict(row)
+    finally:
+        conn.close()
+    ex_map = {e["id"]: e for e in get_all_exercises()}
+    return make_session_response(session, ex_map)
 
 
 @app.put("/sessions/{session_id}")

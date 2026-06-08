@@ -10,6 +10,7 @@ import * as Haptics from "expo-haptics";
 import {
   useGetSession, useUpdateSession, useLogSet, useGetAiRestSuggestion,
   useAddExerciseToSession, useRemoveExerciseFromSession, useDeleteSession,
+  usePauseSession, useResumeSession,
   useListExercises, useListSessions, useListExerciseCategories, useCreateExercise,
   useUpdateExercise, useDeleteExercise,
   getGetSessionQueryKey, getListSessionsQueryKey, getListExercisesQueryKey,
@@ -31,6 +32,8 @@ export default function SessionDetailScreen() {
 
   const { data: session, isLoading } = useGetSession(id!, { query: { enabled: !!id, queryKey: getGetSessionQueryKey(id!) } });
   const updateSession = useUpdateSession();
+  const pauseSessionMut = usePauseSession();
+  const resumeSessionMut = useResumeSession();
   const logSetMutation = useLogSet();
   const getAiRest = useGetAiRestSuggestion();
   const addExercise = useAddExerciseToSession();
@@ -86,15 +89,21 @@ export default function SessionDetailScreen() {
     if (!session) return;
     const toUtc = (s: string) => new Date(s.endsWith("Z") || s.includes("+") ? s : s + "Z").getTime();
     const start = toUtc(session.startedAt);
+    const paused = session.pausedDurationSeconds * 1000;
     if (session.completedAt) {
-      setElapsed(Math.max(0, Math.floor((toUtc(session.completedAt) - start) / 1000)));
+      setElapsed(Math.max(0, Math.floor((toUtc(session.completedAt) - start - paused) / 1000)));
       return;
     }
-    const calc = () => setElapsed(Math.max(0, Math.floor((Date.now() - start) / 1000)));
+    if (session.pausedAt) {
+      const frozenAt = toUtc(session.pausedAt);
+      setElapsed(Math.max(0, Math.floor((frozenAt - start - paused) / 1000)));
+      return;
+    }
+    const calc = () => setElapsed(Math.max(0, Math.floor((Date.now() - start - paused) / 1000)));
     calc();
     const tick = setInterval(calc, 1000);
     return () => clearInterval(tick);
-  }, [session?.startedAt, session?.completedAt]);
+  }, [session?.startedAt, session?.completedAt, session?.pausedAt, session?.pausedDurationSeconds]);
 
   useEffect(() => {
     if (restRemaining <= 0) return;
@@ -366,12 +375,31 @@ export default function SessionDetailScreen() {
         )}
       </ScrollView>
 
-      {/* Finish button */}
+      {/* Footer action buttons */}
       {isActive && (
         <View style={[s.footer, { paddingBottom: Math.max(bottomPad, 16) }]}>
-          <TouchableOpacity style={s.finishBtn} onPress={handleFinish}>
-            <Text style={s.finishText}>FINISH WORKOUT</Text>
-          </TouchableOpacity>
+          <View style={{ flexDirection: "row", gap: 10 }}>
+            {!session.pausedAt ? (
+              <TouchableOpacity
+                style={[s.pauseBtn]}
+                onPress={() => pauseSessionMut.mutate({ id: id! }, { onSuccess: () => queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey(id!) }) })}
+              >
+                <Ionicons name="pause" size={16} color={colors.primary} />
+                <Text style={s.pauseText}>PAUSE</Text>
+              </TouchableOpacity>
+            ) : (
+              <TouchableOpacity
+                style={[s.pauseBtn, { borderColor: colors.primary }]}
+                onPress={() => resumeSessionMut.mutate({ id: id! }, { onSuccess: () => queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey(id!) }) })}
+              >
+                <Ionicons name="play" size={16} color={colors.primary} />
+                <Text style={s.pauseText}>RESUME</Text>
+              </TouchableOpacity>
+            )}
+            <TouchableOpacity style={[s.finishBtn, { flex: 1 }]} onPress={handleFinish}>
+              <Text style={s.finishText}>FINISH</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       )}
 
@@ -709,6 +737,8 @@ function makeStyles(colors: ReturnType<typeof import("@/hooks/useColors").useCol
     footer: { position: "absolute", bottom: 0, left: 0, right: 0, paddingHorizontal: 16, paddingTop: 12, backgroundColor: colors.background, borderTopWidth: 1, borderTopColor: colors.border },
     finishBtn: { backgroundColor: colors.destructive, borderRadius: colors.radius, height: 52, alignItems: "center", justifyContent: "center" },
     finishText: { fontFamily: "Inter_700Bold", fontSize: 15, color: "#fff", letterSpacing: 2 },
+    pauseBtn: { borderWidth: 1.5, borderColor: colors.border, borderRadius: colors.radius, height: 52, paddingHorizontal: 20, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 8 },
+    pauseText: { fontFamily: "Inter_700Bold", fontSize: 14, color: colors.primary, letterSpacing: 1.5 },
     modal: { flex: 1, backgroundColor: colors.background },
     modalBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingBottom: 16 },
     searchBox: { flexDirection: "row", alignItems: "center", backgroundColor: colors.card, borderRadius: colors.radius, borderWidth: 1, borderColor: colors.border, marginHorizontal: 16, marginTop: 12, marginBottom: 4, paddingHorizontal: 12, gap: 8, height: 42 },

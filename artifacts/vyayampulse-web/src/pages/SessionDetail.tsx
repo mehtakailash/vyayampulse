@@ -1,4 +1,4 @@
-import { useGetSession, useUpdateSession, useLogSet, useUpdateRestTime, useGetAiRestSuggestion, useAddExerciseToSession, useRemoveExerciseFromSession, getGetSessionQueryKey, getListSessionsQueryKey, useListExercises, useDeleteSession, useListSessions, useListExerciseCategories, useCreateExercise, useUpdateExercise, useDeleteExercise, getListExercisesQueryKey } from "@workspace/api-client-react";
+import { useGetSession, useUpdateSession, useLogSet, useUpdateRestTime, useGetAiRestSuggestion, useAddExerciseToSession, useRemoveExerciseFromSession, getGetSessionQueryKey, getListSessionsQueryKey, useListExercises, useDeleteSession, useListSessions, useListExerciseCategories, useCreateExercise, useUpdateExercise, useDeleteExercise, getListExercisesQueryKey, usePauseSession, useResumeSession } from "@workspace/api-client-react";
 import type { Exercise } from "@workspace/api-client-react";
 import { Badge } from "@/components/ui/badge";
 import { useParams, Link, useLocation } from "wouter";
@@ -34,6 +34,8 @@ export default function SessionDetail() {
   const { data: session, isLoading } = useGetSession(id!, { query: { enabled: !!id, queryKey: getGetSessionQueryKey(id!) } });
 
   const updateSession = useUpdateSession();
+  const pauseSession = usePauseSession();
+  const resumeSession = useResumeSession();
   const addExercise = useAddExerciseToSession();
   const removeExercise = useRemoveExerciseFromSession();
   const logSet = useLogSet();
@@ -85,15 +87,21 @@ export default function SessionDetail() {
     if (!session) return;
     const toUtc = (s: string) => new Date(s.endsWith("Z") || s.includes("+") ? s : s + "Z").getTime();
     const start = toUtc(session.startedAt);
+    const paused = session.pausedDurationSeconds * 1000;
     if (session.completedAt) {
-      setElapsed(Math.max(0, Math.floor((toUtc(session.completedAt) - start) / 1000)));
+      setElapsed(Math.max(0, Math.floor((toUtc(session.completedAt) - start - paused) / 1000)));
       return;
     }
-    const calc = () => setElapsed(Math.max(0, Math.floor((Date.now() - start) / 1000)));
+    if (session.pausedAt) {
+      const frozenAt = toUtc(session.pausedAt);
+      setElapsed(Math.max(0, Math.floor((frozenAt - start - paused) / 1000)));
+      return;
+    }
+    const calc = () => setElapsed(Math.max(0, Math.floor((Date.now() - start - paused) / 1000)));
     calc();
     const tick = setInterval(calc, 1000);
     return () => clearInterval(tick);
-  }, [session?.startedAt, session?.completedAt]);
+  }, [session?.startedAt, session?.completedAt, session?.pausedAt, session?.pausedDurationSeconds]);
 
   useEffect(() => {
     if (restRemaining > 0) {
@@ -197,9 +205,29 @@ export default function SessionDetail() {
               <Trash2 className="w-4 h-4" />
             </Button>
           )}
+          {isActive && !session.pausedAt && (
+            <Button
+              variant="outline"
+              className="font-bold uppercase tracking-widest border-primary/40 text-primary hover:bg-primary/10"
+              onClick={() => pauseSession.mutate({ id: id! }, { onSuccess: () => queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey(id!) }) })}
+              data-testid="button-pause-workout"
+            >
+              Pause
+            </Button>
+          )}
+          {isActive && session.pausedAt && (
+            <Button
+              variant="outline"
+              className="font-bold uppercase tracking-widest border-primary text-primary hover:bg-primary/10"
+              onClick={() => resumeSession.mutate({ id: id! }, { onSuccess: () => queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey(id!) }) })}
+              data-testid="button-resume-workout"
+            >
+              Resume
+            </Button>
+          )}
           {isActive && (
             <Button variant="destructive" className="font-bold uppercase tracking-widest" onClick={handleFinishWorkout} data-testid="button-finish-workout">
-              Finish Workout
+              Finish
             </Button>
           )}
         </div>

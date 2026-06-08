@@ -469,6 +469,44 @@ paths:
               schema:
                 $ref: "#/components/schemas/WorkoutSession"
 
+  /sessions/{id}/pause:
+    post:
+      operationId: pauseSession
+      tags: [sessions]
+      summary: Pause an active session
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Updated session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkoutSession"
+
+  /sessions/{id}/resume:
+    post:
+      operationId: resumeSession
+      tags: [sessions]
+      summary: Resume a paused session
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Updated session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkoutSession"
+
   /sessions/{id}/exercises:
     post:
       operationId: addExerciseToSession
@@ -1087,12 +1125,18 @@ components:
           nullable: true
         isGuest:
           type: boolean
+        pausedAt:
+          type: string
+          nullable: true
+        pausedDurationSeconds:
+          type: integer
       required:
         - id
         - name
         - exercises
         - startedAt
         - isGuest
+        - pausedDurationSeconds
 
     CreateSessionBody:
       type: object

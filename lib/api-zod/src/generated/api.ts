@@ -492,7 +492,9 @@ export const ListSessionsResponseItem = zod.object({
   "completedAt": zod.string().nullish(),
   "notes": zod.string().nullish(),
   "totalDurationMinutes": zod.number().nullish(),
-  "isGuest": zod.boolean()
+  "isGuest": zod.boolean(),
+  "pausedAt": zod.string().nullish(),
+  "pausedDurationSeconds": zod.number()
 })
 export const ListSessionsResponse = zod.array(ListSessionsResponseItem)
 
@@ -555,7 +557,9 @@ export const GetSessionResponse = zod.object({
   "completedAt": zod.string().nullish(),
   "notes": zod.string().nullish(),
   "totalDurationMinutes": zod.number().nullish(),
-  "isGuest": zod.boolean()
+  "isGuest": zod.boolean(),
+  "pausedAt": zod.string().nullish(),
+  "pausedDurationSeconds": zod.number()
 })
 
 
@@ -624,7 +628,117 @@ export const UpdateSessionResponse = zod.object({
   "completedAt": zod.string().nullish(),
   "notes": zod.string().nullish(),
   "totalDurationMinutes": zod.number().nullish(),
-  "isGuest": zod.boolean()
+  "isGuest": zod.boolean(),
+  "pausedAt": zod.string().nullish(),
+  "pausedDurationSeconds": zod.number()
+})
+
+
+/**
+ * @summary Pause an active session
+ */
+export const PauseSessionParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const PauseSessionResponse = zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "workoutId": zod.string().nullish(),
+  "exercises": zod.array(zod.object({
+  "exerciseId": zod.string(),
+  "exercise": zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "category": zod.string(),
+  "categoryName": zod.string(),
+  "muscleGroups": zod.array(zod.string()),
+  "equipment": zod.string(),
+  "description": zod.string(),
+  "defaultSets": zod.number(),
+  "defaultReps": zod.number(),
+  "defaultWeightKg": zod.number().nullish(),
+  "defaultRestSeconds": zod.number(),
+  "difficulty": zod.enum(['beginner', 'intermediate', 'advanced']),
+  "isCompound": zod.boolean(),
+  "imageUrl": zod.string().nullish(),
+  "isCustom": zod.boolean().nullish()
+}),
+  "order": zod.number(),
+  "plannedSets": zod.number(),
+  "plannedReps": zod.number(),
+  "plannedWeightKg": zod.number().nullish(),
+  "restSeconds": zod.number(),
+  "sets": zod.array(zod.object({
+  "setNumber": zod.number(),
+  "reps": zod.number(),
+  "weightKg": zod.number().nullish(),
+  "restSeconds": zod.number(),
+  "completedAt": zod.string().nullish()
+})),
+  "notes": zod.string().nullish()
+})),
+  "startedAt": zod.string(),
+  "completedAt": zod.string().nullish(),
+  "notes": zod.string().nullish(),
+  "totalDurationMinutes": zod.number().nullish(),
+  "isGuest": zod.boolean(),
+  "pausedAt": zod.string().nullish(),
+  "pausedDurationSeconds": zod.number()
+})
+
+
+/**
+ * @summary Resume a paused session
+ */
+export const ResumeSessionParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const ResumeSessionResponse = zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "workoutId": zod.string().nullish(),
+  "exercises": zod.array(zod.object({
+  "exerciseId": zod.string(),
+  "exercise": zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "category": zod.string(),
+  "categoryName": zod.string(),
+  "muscleGroups": zod.array(zod.string()),
+  "equipment": zod.string(),
+  "description": zod.string(),
+  "defaultSets": zod.number(),
+  "defaultReps": zod.number(),
+  "defaultWeightKg": zod.number().nullish(),
+  "defaultRestSeconds": zod.number(),
+  "difficulty": zod.enum(['beginner', 'intermediate', 'advanced']),
+  "isCompound": zod.boolean(),
+  "imageUrl": zod.string().nullish(),
+  "isCustom": zod.boolean().nullish()
+}),
+  "order": zod.number(),
+  "plannedSets": zod.number(),
+  "plannedReps": zod.number(),
+  "plannedWeightKg": zod.number().nullish(),
+  "restSeconds": zod.number(),
+  "sets": zod.array(zod.object({
+  "setNumber": zod.number(),
+  "reps": zod.number(),
+  "weightKg": zod.number().nullish(),
+  "restSeconds": zod.number(),
+  "completedAt": zod.string().nullish()
+})),
+  "notes": zod.string().nullish()
+})),
+  "startedAt": zod.string(),
+  "completedAt": zod.string().nullish(),
+  "notes": zod.string().nullish(),
+  "totalDurationMinutes": zod.number().nullish(),
+  "isGuest": zod.boolean(),
+  "pausedAt": zod.string().nullish(),
+  "pausedDurationSeconds": zod.number()
 })
 
 
@@ -684,7 +798,9 @@ export const AddExerciseToSessionResponse = zod.object({
   "completedAt": zod.string().nullish(),
   "notes": zod.string().nullish(),
   "totalDurationMinutes": zod.number().nullish(),
-  "isGuest": zod.boolean()
+  "isGuest": zod.boolean(),
+  "pausedAt": zod.string().nullish(),
+  "pausedDurationSeconds": zod.number()
 })
 
 
@@ -737,7 +853,9 @@ export const RemoveExerciseFromSessionResponse = zod.object({
   "completedAt": zod.string().nullish(),
   "notes": zod.string().nullish(),
   "totalDurationMinutes": zod.number().nullish(),
-  "isGuest": zod.boolean()
+  "isGuest": zod.boolean(),
+  "pausedAt": zod.string().nullish(),
+  "pausedDurationSeconds": zod.number()
 })
 
 
@@ -798,7 +916,9 @@ export const LogSetResponse = zod.object({
   "completedAt": zod.string().nullish(),
   "notes": zod.string().nullish(),
   "totalDurationMinutes": zod.number().nullish(),
-  "isGuest": zod.boolean()
+  "isGuest": zod.boolean(),
+  "pausedAt": zod.string().nullish(),
+  "pausedDurationSeconds": zod.number()
 })
 
 
@@ -855,7 +975,9 @@ export const UpdateRestTimeResponse = zod.object({
   "completedAt": zod.string().nullish(),
   "notes": zod.string().nullish(),
   "totalDurationMinutes": zod.number().nullish(),
-  "isGuest": zod.boolean()
+  "isGuest": zod.boolean(),
+  "pausedAt": zod.string().nullish(),
+  "pausedDurationSeconds": zod.number()
 })
 
 

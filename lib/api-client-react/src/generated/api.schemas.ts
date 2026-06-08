@@ -201,6 +201,8 @@ export interface WorkoutSession {
   notes?: string | null;
   totalDurationMinutes?: number | null;
   isGuest: boolean;
+  pausedAt?: string | null;
+  pausedDurationSeconds: number;
 }
 
 export interface CreateSessionBody {

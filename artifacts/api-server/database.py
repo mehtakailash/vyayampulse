@@ -92,6 +92,17 @@ def init_db():
             );
         """)
         conn.commit()
+        # Migration: add pause columns to workout_sessions
+        try:
+            conn.execute("ALTER TABLE workout_sessions ADD COLUMN paused_at TEXT")
+            conn.commit()
+        except Exception:
+            pass
+        try:
+            conn.execute("ALTER TABLE workout_sessions ADD COLUMN paused_duration_seconds INTEGER NOT NULL DEFAULT 0")
+            conn.commit()
+        except Exception:
+            pass
         # Migration: add is_admin column to existing users tables
         try:
             conn.execute("ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0")
