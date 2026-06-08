@@ -71,7 +71,7 @@ def make_session_response(session: dict, exercise_map) -> dict:
         ).fetchall()
         for se_row in se_rows:
             se = row_to_dict(se_row)
-            ex = exercise_map.get(se["exercise_id"]) or get_exercise_by_id(se["exercise_id"]) or {}
+            ex = exercise_map.get(se["exercise_id"]) or get_exercise_by_id(se["exercise_id"]) or _get_custom_exercise_by_id(se["exercise_id"]) or {}
             set_rows = conn.execute(
                 "SELECT * FROM set_logs WHERE session_exercise_id = ? ORDER BY set_number",
                 (se["id"],),
@@ -628,7 +628,7 @@ class AddExerciseToWorkoutBody(BaseModel):
 
 @app.post("/workouts/{workout_id}/exercises")
 async def add_exercise_to_workout(workout_id: str, body: AddExerciseToWorkoutBody, request: Request):
-    ex = get_exercise_by_id(body.exerciseId)
+    ex = get_exercise_by_id(body.exerciseId) or _get_custom_exercise_by_id(body.exerciseId)
     if not ex:
         raise HTTPException(status_code=404, detail="Exercise not found")
     conn = get_db()
@@ -815,7 +815,7 @@ class AddExerciseToSessionBody(BaseModel):
 
 @app.post("/sessions/{session_id}/exercises")
 async def add_exercise_to_session(session_id: str, body: AddExerciseToSessionBody, request: Request):
-    ex = get_exercise_by_id(body.exerciseId)
+    ex = get_exercise_by_id(body.exerciseId) or _get_custom_exercise_by_id(body.exerciseId)
     if not ex:
         raise HTTPException(status_code=404, detail="Exercise not found")
     conn = get_db()
