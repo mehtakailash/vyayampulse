@@ -425,9 +425,15 @@ export default function SessionDetailScreen() {
                           </TouchableOpacity>
                         </>
                       )}
-                      {alreadyAdded
-                        ? <Ionicons name="checkmark-circle" size={20} color={colors.primary} />
-                        : <Ionicons name="add-circle-outline" size={20} color={colors.mutedForeground} />}
+                      <TouchableOpacity
+                        onPress={() => !alreadyAdded && handleAddFromLibrary(item.id, item.defaultSets, item.defaultReps, item.defaultRestSeconds)}
+                        disabled={alreadyAdded}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      >
+                        {alreadyAdded
+                          ? <Ionicons name="checkmark-circle" size={20} color={colors.primary} />
+                          : <Ionicons name="add-circle-outline" size={20} color={colors.mutedForeground} />}
+                      </TouchableOpacity>
                     </View>
                   </View>
                 );
