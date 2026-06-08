@@ -43,6 +43,7 @@ export default function SessionDetail() {
 
   const [restRemaining, setRestRemaining] = useState<number>(0);
   const [timerMinimized, setTimerMinimized] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
   const [aiSuggestion, setAiSuggestion] = useState<string | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [openExerciseId, setOpenExerciseId] = useState<string | null>(null);
@@ -79,6 +80,18 @@ export default function SessionDetail() {
     setEditingExercise(null);
     setNewEx({ name: "", category: "chest", equipment: "", defaultSets: "3", defaultReps: "10", defaultRestSeconds: "60", difficulty: "beginner", isCompound: false });
   };
+
+  useEffect(() => {
+    if (!session) return;
+    const start = new Date(session.startedAt).getTime();
+    if (session.completedAt) {
+      setElapsed(Math.floor((new Date(session.completedAt).getTime() - start) / 1000));
+      return;
+    }
+    setElapsed(Math.floor((Date.now() - start) / 1000));
+    const tick = setInterval(() => setElapsed(Math.floor((Date.now() - start) / 1000)), 1000);
+    return () => clearInterval(tick);
+  }, [session?.startedAt, session?.completedAt]);
 
   useEffect(() => {
     if (restRemaining > 0) {
@@ -272,9 +285,19 @@ export default function SessionDetail() {
             </div>
           ) : null;
         })()}
-        <div className="text-muted-foreground font-medium flex gap-4 text-sm flex-wrap">
-          {session.totalDurationMinutes && <span className="text-primary font-bold">{session.totalDurationMinutes} MIN</span>}
-          {!isActive && <span className="text-green-500 font-bold">COMPLETED</span>}
+        <div className="text-muted-foreground font-medium flex gap-4 text-sm flex-wrap items-center">
+          <span className={`font-black tabular-nums text-lg tracking-tight flex items-center gap-1.5 ${isActive ? "text-primary" : "text-muted-foreground"}`}>
+            <Timer className="w-4 h-4 shrink-0" />
+            {(() => {
+              const h = Math.floor(elapsed / 3600);
+              const m = Math.floor((elapsed % 3600) / 60);
+              const s = elapsed % 60;
+              return h > 0
+                ? `${h}:${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`
+                : `${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
+            })()}
+          </span>
+          {!isActive && <span className="text-green-500 font-bold text-xs uppercase tracking-widest">Completed</span>}
         </div>
       </div>
 

@@ -66,6 +66,7 @@ export default function SessionDetailScreen() {
   };
 
   const [restRemaining, setRestRemaining] = useState(0);
+  const [elapsed, setElapsed] = useState(0);
   const [aiSuggestion, setAiSuggestion] = useState<string | null>(null);
   const [openExerciseId, setOpenExerciseId] = useState<string | null>(null);
   const [addModalOpen, setAddModalOpen] = useState(false);
@@ -80,6 +81,18 @@ export default function SessionDetailScreen() {
     difficulty: "beginner" as "beginner" | "intermediate" | "advanced",
     isCompound: false,
   });
+
+  useEffect(() => {
+    if (!session) return;
+    const start = new Date(session.startedAt).getTime();
+    if (session.completedAt) {
+      setElapsed(Math.floor((new Date(session.completedAt).getTime() - start) / 1000));
+      return;
+    }
+    setElapsed(Math.floor((Date.now() - start) / 1000));
+    const tick = setInterval(() => setElapsed(Math.floor((Date.now() - start) / 1000)), 1000);
+    return () => clearInterval(tick);
+  }, [session?.startedAt, session?.completedAt]);
 
   useEffect(() => {
     if (restRemaining <= 0) return;
@@ -197,7 +210,20 @@ export default function SessionDetailScreen() {
               <View key={cat} style={s.badge}><Text style={s.badgeText}>{cat}</Text></View>
             ))}
           </View>
-          {session.completedAt && <Text style={s.completedLabel}>COMPLETED</Text>}
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 4 }}>
+            <Ionicons name="timer-outline" size={14} color={isActive ? colors.primary : colors.mutedForeground} />
+            <Text style={[s.elapsedText, !isActive && { color: colors.mutedForeground }]}>
+              {(() => {
+                const h = Math.floor(elapsed / 3600);
+                const m = Math.floor((elapsed % 3600) / 60);
+                const sec = elapsed % 60;
+                return h > 0
+                  ? `${h}:${m.toString().padStart(2, "0")}:${sec.toString().padStart(2, "0")}`
+                  : `${m.toString().padStart(2, "0")}:${sec.toString().padStart(2, "0")}`;
+              })()}
+            </Text>
+            {session.completedAt && <Text style={s.completedLabel}>COMPLETED</Text>}
+          </View>
         </View>
 
         {/* Rest timer */}
@@ -651,7 +677,8 @@ function makeStyles(colors: ReturnType<typeof import("@/hooks/useColors").useCol
     center: { flex: 1, backgroundColor: colors.background, alignItems: "center", justifyContent: "center" },
     sessionHeader: { marginBottom: 16 },
     sessionName: { fontSize: 24, fontFamily: "Inter_700Bold", color: colors.foreground, textTransform: "uppercase", letterSpacing: -0.5 },
-    completedLabel: { fontSize: 11, fontFamily: "Inter_700Bold", color: "#4ade80", letterSpacing: 2, marginTop: 4 },
+    elapsedText: { fontSize: 16, fontFamily: "Inter_700Bold", color: colors.primary, letterSpacing: -0.5, fontVariant: ["tabular-nums"] },
+    completedLabel: { fontSize: 11, fontFamily: "Inter_700Bold", color: "#4ade80", letterSpacing: 2 },
     badgeRow: { flexDirection: "row", flexWrap: "wrap", gap: 4, marginTop: 6 },
     badge: { backgroundColor: colors.secondary, borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2 },
     badgeText: { fontSize: 10, fontFamily: "Inter_700Bold", color: colors.mutedForeground, textTransform: "uppercase", letterSpacing: 0.8 },
