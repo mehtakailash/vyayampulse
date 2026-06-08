@@ -8,6 +8,7 @@ import { useParams, Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { MuscleDiagram } from "@/components/MuscleDiagram";
 import { ArrowLeft, Trash2, Plus, GripVertical, Play, Loader2 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -111,9 +112,20 @@ export default function WorkoutBuilder() {
       </div>
 
       <div className="space-y-4">
-        <h2 className="text-lg font-bold uppercase tracking-wider text-muted-foreground">
-          Exercises <span className="text-primary">({workout.exercises.length})</span>
-        </h2>
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-bold uppercase tracking-wider text-muted-foreground">
+            Exercises <span className="text-primary">({workout.exercises.length})</span>
+          </h2>
+        </div>
+
+        {workout.exercises.length > 0 && (() => {
+          const allMuscles = [...new Set(workout.exercises.flatMap(e => e.exercise.muscleGroups))];
+          return allMuscles.length > 0 ? (
+            <div className="flex justify-center py-2">
+              <MuscleDiagram muscleGroups={allMuscles} size="lg" />
+            </div>
+          ) : null;
+        })()}
 
         {workout.exercises.length === 0 && (
           <p className="text-sm text-muted-foreground font-medium text-center py-6 bg-card rounded-lg border border-dashed border-border">

@@ -15,6 +15,7 @@ import {
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useColors } from "@/hooks/useColors";
+import MuscleDiagram from "@/components/MuscleDiagram";
 
 export default function WorkoutBuilderScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -108,6 +109,15 @@ export default function WorkoutBuilderScreen() {
         <Text style={s.sectionLabel}>
           EXERCISES <Text style={{ color: colors.primary }}>({workout.exercises.length})</Text>
         </Text>
+
+        {workout.exercises.length > 0 && (() => {
+          const allMuscles = [...new Set(workout.exercises.flatMap(e => e.exercise.muscleGroups))];
+          return allMuscles.length > 0 ? (
+            <View style={{ alignItems: "center", marginBottom: 20 }}>
+              <MuscleDiagram muscleGroups={allMuscles} size="lg" />
+            </View>
+          ) : null;
+        })()}
 
         {workout.exercises.length === 0 && (
           <View style={s.empty}>
