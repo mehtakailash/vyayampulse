@@ -29,6 +29,7 @@ import type {
   AiWorkoutSuggestionsRequest,
   AiWorkoutSuggestionsResponse,
   AuthUserResponse,
+  CreateExerciseBody,
   CreateSessionBody,
   CreateWorkoutBody,
   ErrorResponse,
@@ -444,6 +445,77 @@ export function useListExercises<TData = Awaited<ReturnType<typeof listExercises
 
 
 
+
+export const getCreateExerciseUrl = () => {
+
+
+
+
+  return `/api/exercises`
+}
+
+/**
+ * @summary Create a custom exercise
+ */
+export const createExercise = async (createExerciseBody: CreateExerciseBody, options?: RequestInit): Promise<Exercise> => {
+
+  return customFetch<Exercise>(getCreateExerciseUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      createExerciseBody,)
+  }
+);}
+
+
+
+
+export const getCreateExerciseMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createExercise>>, TError,{data: BodyType<CreateExerciseBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createExercise>>, TError,{data: BodyType<CreateExerciseBody>}, TContext> => {
+
+const mutationKey = ['createExercise'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createExercise>>, {data: BodyType<CreateExerciseBody>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createExercise(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateExerciseMutationResult = NonNullable<Awaited<ReturnType<typeof createExercise>>>
+    export type CreateExerciseMutationBody = BodyType<CreateExerciseBody>
+    export type CreateExerciseMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Create a custom exercise
+ */
+export const useCreateExercise = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createExercise>>, TError,{data: BodyType<CreateExerciseBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createExercise>>,
+        TError,
+        {data: BodyType<CreateExerciseBody>},
+        TContext
+      > => {
+      return useMutation(getCreateExerciseMutationOptions(options));
+    }
 
 export const getListExerciseCategoriesUrl = () => {
 

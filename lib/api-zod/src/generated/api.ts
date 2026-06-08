@@ -98,6 +98,21 @@ export const ListExercisesResponse = zod.array(ListExercisesResponseItem)
 
 
 /**
+ * @summary Create a custom exercise
+ */
+export const CreateExerciseBody = zod.object({
+  "name": zod.string(),
+  "category": zod.string(),
+  "equipment": zod.string().optional(),
+  "defaultSets": zod.number().optional(),
+  "defaultReps": zod.number().optional(),
+  "defaultRestSeconds": zod.number().optional(),
+  "difficulty": zod.enum(['beginner', 'intermediate', 'advanced']).optional(),
+  "isCompound": zod.boolean().optional()
+})
+
+
+/**
  * @summary List all exercise categories
  */
 export const ListExerciseCategoriesResponseItem = zod.object({

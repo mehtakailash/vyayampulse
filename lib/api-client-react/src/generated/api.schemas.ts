@@ -122,6 +122,26 @@ export interface UpdateWorkoutBody {
   description?: string | null;
 }
 
+export type CreateExerciseBodyDifficulty = typeof CreateExerciseBodyDifficulty[keyof typeof CreateExerciseBodyDifficulty];
+
+
+export const CreateExerciseBodyDifficulty = {
+  beginner: 'beginner',
+  intermediate: 'intermediate',
+  advanced: 'advanced',
+} as const;
+
+export interface CreateExerciseBody {
+  name: string;
+  category: string;
+  equipment?: string;
+  defaultSets?: number;
+  defaultReps?: number;
+  defaultRestSeconds?: number;
+  difficulty?: CreateExerciseBodyDifficulty;
+  isCompound?: boolean;
+}
+
 export interface AddExerciseToWorkoutBody {
   exerciseId: string;
   sets?: number;

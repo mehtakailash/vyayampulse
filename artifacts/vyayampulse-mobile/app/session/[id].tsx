@@ -10,8 +10,8 @@ import * as Haptics from "expo-haptics";
 import {
   useGetSession, useUpdateSession, useLogSet, useGetAiRestSuggestion,
   useAddExerciseToSession, useRemoveExerciseFromSession, useDeleteSession,
-  useListExercises, useListSessions,
-  getGetSessionQueryKey, getListSessionsQueryKey,
+  useListExercises, useListSessions, useListExerciseCategories, useCreateExercise,
+  getGetSessionQueryKey, getListSessionsQueryKey, getListExercisesQueryKey,
   addExerciseToSession,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -36,15 +36,24 @@ export default function SessionDetailScreen() {
   const deleteSessionMutation = useDeleteSession();
   const { data: allExercises } = useListExercises();
   const { data: allSessions } = useListSessions();
+  const { data: categories } = useListExerciseCategories();
+  const createExercise = useCreateExercise();
 
   const [restRemaining, setRestRemaining] = useState(0);
   const [aiSuggestion, setAiSuggestion] = useState<string | null>(null);
   const [openExerciseId, setOpenExerciseId] = useState<string | null>(null);
   const [addModalOpen, setAddModalOpen] = useState(false);
-  const [addTab, setAddTab] = useState<"library" | "history">("library");
+  const [addTab, setAddTab] = useState<"library" | "history" | "create">("library");
   const [exerciseSearch, setExerciseSearch] = useState("");
   const [expandedPast, setExpandedPast] = useState<string | null>(null);
   const [setInputs, setSetInputs] = useState<Record<string, { weight: string; reps: string }>>({});
+
+  const [newEx, setNewEx] = useState({
+    name: "", category: "chest", equipment: "",
+    defaultSets: "3", defaultReps: "10", defaultRestSeconds: "60",
+    difficulty: "beginner" as "beginner" | "intermediate" | "advanced",
+    isCompound: false,
+  });
 
   useEffect(() => {
     if (restRemaining <= 0) return;
@@ -331,7 +340,10 @@ export default function SessionDetailScreen() {
               <Text style={[s.tabText, addTab === "library" && s.tabTextActive]}>LIBRARY</Text>
             </TouchableOpacity>
             <TouchableOpacity style={[s.tab, addTab === "history" && s.tabActive]} onPress={() => setAddTab("history")}>
-              <Text style={[s.tabText, addTab === "history" && s.tabTextActive]}>PAST SESSION</Text>
+              <Text style={[s.tabText, addTab === "history" && s.tabTextActive]}>PAST</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={[s.tab, addTab === "create" && s.tabActive]} onPress={() => setAddTab("create")}>
+              <Text style={[s.tabText, addTab === "create" && s.tabTextActive]}>+ CREATE</Text>
             </TouchableOpacity>
           </View>
 
@@ -377,6 +389,138 @@ export default function SessionDetailScreen() {
               }}
             />
             </>
+          )}
+
+          {addTab === "create" && (
+            <ScrollView contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 60 }}>
+              {/* Name */}
+              <View style={s.formGroup}>
+                <Text style={s.formLabel}>EXERCISE NAME *</Text>
+                <TextInput
+                  style={s.formInput}
+                  placeholder="e.g. Bulgarian Split Squat"
+                  placeholderTextColor={colors.mutedForeground}
+                  value={newEx.name}
+                  onChangeText={v => setNewEx(p => ({ ...p, name: v }))}
+                  autoCorrect={false}
+                />
+              </View>
+              {/* Category */}
+              <View style={s.formGroup}>
+                <Text style={s.formLabel}>CATEGORY *</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 6 }}>
+                  <View style={{ flexDirection: "row", gap: 8 }}>
+                    {(categories ?? []).map((c: any) => (
+                      <TouchableOpacity
+                        key={c.id}
+                        style={[s.catPill, newEx.category === c.id && s.catPillActive]}
+                        onPress={() => setNewEx(p => ({ ...p, category: c.id }))}
+                      >
+                        <Text style={[s.catPillText, newEx.category === c.id && s.catPillTextActive]}>{c.name}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </ScrollView>
+              </View>
+              {/* Equipment */}
+              <View style={s.formGroup}>
+                <Text style={s.formLabel}>EQUIPMENT</Text>
+                <TextInput
+                  style={s.formInput}
+                  placeholder="e.g. Barbell, Dumbbell, Bodyweight"
+                  placeholderTextColor={colors.mutedForeground}
+                  value={newEx.equipment}
+                  onChangeText={v => setNewEx(p => ({ ...p, equipment: v }))}
+                  autoCorrect={false}
+                />
+              </View>
+              {/* Sets / Reps / Rest */}
+              <View style={{ flexDirection: "row", gap: 10 }}>
+                <View style={[s.formGroup, { flex: 1 }]}>
+                  <Text style={s.formLabel}>SETS</Text>
+                  <TextInput
+                    style={s.formInput}
+                    keyboardType="numeric"
+                    value={newEx.defaultSets}
+                    onChangeText={v => setNewEx(p => ({ ...p, defaultSets: v }))}
+                  />
+                </View>
+                <View style={[s.formGroup, { flex: 1 }]}>
+                  <Text style={s.formLabel}>REPS</Text>
+                  <TextInput
+                    style={s.formInput}
+                    keyboardType="numeric"
+                    value={newEx.defaultReps}
+                    onChangeText={v => setNewEx(p => ({ ...p, defaultReps: v }))}
+                  />
+                </View>
+                <View style={[s.formGroup, { flex: 1 }]}>
+                  <Text style={s.formLabel}>REST (s)</Text>
+                  <TextInput
+                    style={s.formInput}
+                    keyboardType="numeric"
+                    value={newEx.defaultRestSeconds}
+                    onChangeText={v => setNewEx(p => ({ ...p, defaultRestSeconds: v }))}
+                  />
+                </View>
+              </View>
+              {/* Difficulty */}
+              <View style={s.formGroup}>
+                <Text style={s.formLabel}>DIFFICULTY</Text>
+                <View style={{ flexDirection: "row", gap: 8, marginTop: 6 }}>
+                  {(["beginner", "intermediate", "advanced"] as const).map(d => (
+                    <TouchableOpacity
+                      key={d}
+                      style={[s.catPill, newEx.difficulty === d && s.catPillActive]}
+                      onPress={() => setNewEx(p => ({ ...p, difficulty: d }))}
+                    >
+                      <Text style={[s.catPillText, newEx.difficulty === d && s.catPillTextActive]}>
+                        {d.charAt(0).toUpperCase() + d.slice(1)}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+              {/* Is Compound */}
+              <TouchableOpacity style={s.toggleRow} onPress={() => setNewEx(p => ({ ...p, isCompound: !p.isCompound }))}>
+                <View style={{ flex: 1 }}>
+                  <Text style={s.formLabel}>COMPOUND MOVEMENT</Text>
+                  <Text style={{ color: colors.mutedForeground, fontSize: 12, marginTop: 2 }}>Works multiple muscle groups</Text>
+                </View>
+                <View style={[s.toggle, newEx.isCompound && s.toggleOn]}>
+                  <View style={[s.toggleThumb, newEx.isCompound && s.toggleThumbOn]} />
+                </View>
+              </TouchableOpacity>
+              {/* Save */}
+              <TouchableOpacity
+                style={[s.saveBtn, (!newEx.name.trim() || createExercise.isPending) && s.saveBtnDisabled]}
+                disabled={!newEx.name.trim() || createExercise.isPending}
+                onPress={async () => {
+                  try {
+                    const created = await createExercise.mutateAsync({ data: {
+                      name: newEx.name.trim(),
+                      category: newEx.category,
+                      equipment: newEx.equipment || undefined,
+                      defaultSets: parseInt(newEx.defaultSets) || 3,
+                      defaultReps: parseInt(newEx.defaultReps) || 10,
+                      defaultRestSeconds: parseInt(newEx.defaultRestSeconds) || 60,
+                      difficulty: newEx.difficulty,
+                      isCompound: newEx.isCompound,
+                    }});
+                    await queryClient.invalidateQueries({ queryKey: getListExercisesQueryKey() });
+                    await handleAddFromLibrary(created.id, created.defaultSets, created.defaultReps, created.defaultRestSeconds);
+                    setNewEx({ name: "", category: "chest", equipment: "", defaultSets: "3", defaultReps: "10", defaultRestSeconds: "60", difficulty: "beginner", isCompound: false });
+                    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                  } catch {
+                    Alert.alert("Error", "Failed to create exercise. Please try again.");
+                  }
+                }}
+              >
+                {createExercise.isPending
+                  ? <ActivityIndicator color={colors.primaryForeground} size="small" />
+                  : <Text style={s.saveBtnText}>CREATE & ADD TO SESSION</Text>}
+              </TouchableOpacity>
+            </ScrollView>
           )}
 
           {addTab === "history" && (
@@ -503,5 +647,20 @@ function makeStyles(colors: ReturnType<typeof import("@/hooks/useColors").useCol
     copyAllBtn: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: colors.primary, padding: 10, justifyContent: "center" },
     copyAllText: { fontFamily: "Inter_700Bold", fontSize: 12, color: colors.primaryForeground, letterSpacing: 1 },
     pastExRow: { flexDirection: "row", alignItems: "center", padding: 12, borderTopWidth: 1, borderTopColor: colors.border, gap: 10 },
+    formGroup: { gap: 6 },
+    formLabel: { fontFamily: "Inter_700Bold", fontSize: 11, color: colors.mutedForeground, letterSpacing: 1.5 },
+    formInput: { height: 44, backgroundColor: colors.card, borderRadius: colors.radius, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 12, fontFamily: "Inter_400Regular", fontSize: 14, color: colors.foreground },
+    catPill: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 20, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
+    catPillActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+    catPillText: { fontFamily: "Inter_600SemiBold", fontSize: 12, color: colors.mutedForeground },
+    catPillTextActive: { color: colors.primaryForeground },
+    toggleRow: { flexDirection: "row", alignItems: "center", backgroundColor: colors.card, borderRadius: colors.radius, borderWidth: 1, borderColor: colors.border, padding: 14, gap: 12 },
+    toggle: { width: 44, height: 26, borderRadius: 13, backgroundColor: colors.border, justifyContent: "center", paddingHorizontal: 2 },
+    toggleOn: { backgroundColor: colors.primary },
+    toggleThumb: { width: 22, height: 22, borderRadius: 11, backgroundColor: colors.mutedForeground },
+    toggleThumbOn: { backgroundColor: colors.primaryForeground, alignSelf: "flex-end" },
+    saveBtn: { backgroundColor: colors.primary, borderRadius: colors.radius, height: 52, alignItems: "center", justifyContent: "center", marginTop: 8 },
+    saveBtnDisabled: { opacity: 0.45 },
+    saveBtnText: { fontFamily: "Inter_700Bold", fontSize: 13, color: colors.primaryForeground, letterSpacing: 2 },
   });
 }

@@ -104,6 +104,27 @@ def init_db():
             conn.commit()
         except Exception:
             pass  # Column already exists
+        # Migration: custom exercises created by users
+        try:
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS custom_exercises (
+                    id TEXT PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    category TEXT NOT NULL,
+                    equipment TEXT NOT NULL DEFAULT '',
+                    description TEXT NOT NULL DEFAULT '',
+                    default_sets INTEGER NOT NULL DEFAULT 3,
+                    default_reps INTEGER NOT NULL DEFAULT 10,
+                    default_rest_seconds INTEGER NOT NULL DEFAULT 60,
+                    difficulty TEXT NOT NULL DEFAULT 'beginner',
+                    is_compound INTEGER NOT NULL DEFAULT 0,
+                    user_id TEXT REFERENCES users(id),
+                    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+                )
+            """)
+            conn.commit()
+        except Exception:
+            pass
     finally:
         conn.close()
 

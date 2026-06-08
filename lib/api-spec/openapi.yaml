@@ -114,6 +114,23 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Exercise"
+    post:
+      operationId: createExercise
+      tags: [exercises]
+      summary: Create a custom exercise
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateExerciseBody"
+      responses:
+        "201":
+          description: Created exercise
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Exercise"
 
   /exercises/categories:
     get:
@@ -877,6 +894,28 @@ components:
         description:
           type: string
           nullable: true
+
+    CreateExerciseBody:
+      type: object
+      required: [name, category]
+      properties:
+        name:
+          type: string
+        category:
+          type: string
+        equipment:
+          type: string
+        defaultSets:
+          type: integer
+        defaultReps:
+          type: integer
+        defaultRestSeconds:
+          type: integer
+        difficulty:
+          type: string
+          enum: [beginner, intermediate, advanced]
+        isCompound:
+          type: boolean
 
     AddExerciseToWorkoutBody:
       type: object

@@ -15,7 +15,7 @@ from fastapi.responses import RedirectResponse, JSONResponse
 from pydantic import BaseModel
 
 from database import init_db, get_db, row_to_dict, rows_to_list
-from exercises_data import get_all_exercises, get_exercise_by_id, search_exercises, CATEGORIES
+from exercises_data import get_all_exercises, get_exercise_by_id, search_exercises, CATEGORIES, CATEGORY_MAP
 from auth import (
     SESSION_COOKIE_NAME, GUEST_COOKIE_NAME,
     create_session, get_session, delete_session,
@@ -339,9 +339,58 @@ async def logout(request: Request, response: Response):
 
 # --- EXERCISES ---
 
+def _custom_exercise_to_response(row: dict) -> dict:
+    return {
+        "id": row["id"],
+        "name": row["name"],
+        "category": row["category"],
+        "categoryName": CATEGORY_MAP.get(row["category"], row["category"].title()),
+        "muscleGroups": [],
+        "equipment": row["equipment"] or "",
+        "description": row["description"] or "",
+        "defaultSets": row["default_sets"],
+        "defaultReps": row["default_reps"],
+        "defaultWeightKg": None,
+        "defaultRestSeconds": row["default_rest_seconds"],
+        "difficulty": row["difficulty"],
+        "isCompound": bool(row["is_compound"]),
+        "imageUrl": None,
+        "isCustom": True,
+    }
+
+
+def _get_custom_exercises(category: Optional[str] = None, search: Optional[str] = None) -> list:
+    conn = get_db()
+    try:
+        q = "SELECT * FROM custom_exercises WHERE 1=1"
+        params: list = []
+        if category:
+            q += " AND category = ?"
+            params.append(category)
+        if search:
+            q += " AND (LOWER(name) LIKE ? OR LOWER(category) LIKE ?)"
+            like = f"%{search.lower()}%"
+            params.extend([like, like])
+        rows = conn.execute(q + " ORDER BY created_at DESC", params).fetchall()
+        return [_custom_exercise_to_response(row_to_dict(r)) for r in rows]
+    finally:
+        conn.close()
+
+
+def _get_custom_exercise_by_id(exercise_id: str) -> Optional[dict]:
+    conn = get_db()
+    try:
+        row = conn.execute("SELECT * FROM custom_exercises WHERE id = ?", (exercise_id,)).fetchone()
+        return _custom_exercise_to_response(row_to_dict(row)) if row else None
+    finally:
+        conn.close()
+
+
 @app.get("/exercises")
 async def list_exercises(category: Optional[str] = None, search: Optional[str] = None):
-    return search_exercises(category=category, search=search)
+    static = search_exercises(category=category, search=search)
+    custom = _get_custom_exercises(category=category, search=search)
+    return custom + static
 
 
 @app.get("/exercises/categories")
@@ -349,9 +398,37 @@ async def list_exercise_categories():
     return CATEGORIES
 
 
+class CreateExerciseBody(BaseModel):
+    name: str
+    category: str
+    equipment: Optional[str] = ""
+    defaultSets: Optional[int] = 3
+    defaultReps: Optional[int] = 10
+    defaultRestSeconds: Optional[int] = 60
+    difficulty: Optional[str] = "beginner"
+    isCompound: Optional[bool] = False
+
+
+@app.post("/exercises", status_code=201)
+async def create_exercise(body: CreateExerciseBody, request: Request):
+    user = get_current_user(request)
+    ex_id = f"custom-{str(uuid.uuid4())}"
+    conn = get_db()
+    try:
+        conn.execute(
+            "INSERT INTO custom_exercises (id, name, category, equipment, default_sets, default_reps, default_rest_seconds, difficulty, is_compound, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (ex_id, body.name.strip(), body.category, body.equipment or "", body.defaultSets, body.defaultReps, body.defaultRestSeconds, body.difficulty, 1 if body.isCompound else 0, user["id"] if user else None),
+        )
+        conn.commit()
+        row = conn.execute("SELECT * FROM custom_exercises WHERE id = ?", (ex_id,)).fetchone()
+        return _custom_exercise_to_response(row_to_dict(row))
+    finally:
+        conn.close()
+
+
 @app.get("/exercises/{exercise_id}")
 async def get_exercise(exercise_id: str):
-    ex = get_exercise_by_id(exercise_id)
+    ex = get_exercise_by_id(exercise_id) or _get_custom_exercise_by_id(exercise_id)
     if not ex:
         raise HTTPException(status_code=404, detail="Exercise not found")
     return ex
