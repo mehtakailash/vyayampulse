@@ -184,6 +184,7 @@ export default function SessionDetailScreen() {
     ? format(new Date(session.startedAt), "EEE, MMM d")
     : session.name;
   const addedIds = new Set(session.exercises.map(e => e.exercise.id));
+  const sessionExIdByCanonical = new Map(session.exercises.map(e => [e.exercise.id, e.exerciseId]));
 
   return (
     <View style={[s.container, { paddingBottom: bottomPad }]}>
@@ -426,9 +427,15 @@ export default function SessionDetailScreen() {
                         </>
                       )}
                       <TouchableOpacity
-                        onPress={() => !alreadyAdded && handleAddFromLibrary(item.id, item.defaultSets, item.defaultReps, item.defaultRestSeconds)}
-                        disabled={alreadyAdded}
                         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        onPress={() => {
+                          if (alreadyAdded) {
+                            const seId = sessionExIdByCanonical.get(item.id);
+                            if (seId) removeExercise.mutate({ id: id!, exerciseId: seId }, { onSuccess: () => queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey(id!) }) });
+                          } else {
+                            handleAddFromLibrary(item.id, item.defaultSets, item.defaultReps, item.defaultRestSeconds);
+                          }
+                        }}
                       >
                         {alreadyAdded
                           ? <Ionicons name="checkmark-circle" size={20} color={colors.primary} />

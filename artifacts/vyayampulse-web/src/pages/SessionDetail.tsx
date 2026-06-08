@@ -150,6 +150,7 @@ export default function SessionDetail() {
   };
 
   const addedExerciseIds = new Set(session.exercises.map(se => se.exercise.id));
+  const sessionExerciseIdByCanonical = new Map(session.exercises.map(se => [se.exercise.id, se.exerciseId]));
 
   // Past completed sessions (excluding current)
   const pastSessions = (allSessions ?? []).filter(s => s.completedAt && s.id !== id);
@@ -643,8 +644,8 @@ export default function SessionDetail() {
                               </>
                             )}
                             {alreadyAdded
-                              ? <span className="text-xs text-muted-foreground font-bold">Added</span>
-                              : <button className="p-1.5 rounded hover:bg-primary/20 text-primary transition-colors" onClick={() => { if (!alreadyAdded) handleAddExercise(ex.id, ex.defaultSets, ex.defaultReps, ex.defaultRestSeconds); }}><Plus className="w-4 h-4" /></button>}
+                              ? <button className="p-1.5 rounded hover:bg-destructive/20 text-primary hover:text-destructive transition-colors" title="Remove from session" onClick={() => { const seId = sessionExerciseIdByCanonical.get(ex.id); if (seId) removeExercise.mutate({ id: id!, exerciseId: seId }, { onSuccess: () => queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey(id!) }) }); }}><Check className="w-4 h-4" /></button>
+                              : <button className="p-1.5 rounded hover:bg-primary/20 text-primary transition-colors" onClick={() => handleAddExercise(ex.id, ex.defaultSets, ex.defaultReps, ex.defaultRestSeconds)}><Plus className="w-4 h-4" /></button>}
                           </div>
                         </div>
                       );
