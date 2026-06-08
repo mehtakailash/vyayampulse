@@ -1,7 +1,7 @@
-import { useGetSession, useUpdateSession, useLogSet, useUpdateRestTime, useGetAiRestSuggestion, useAddExerciseToSession, useRemoveExerciseFromSession, getGetSessionQueryKey, getListSessionsQueryKey, useListExercises, useDeleteSession, useListSessions } from "@workspace/api-client-react";
+import { useGetSession, useUpdateSession, useLogSet, useUpdateRestTime, useGetAiRestSuggestion, useAddExerciseToSession, useRemoveExerciseFromSession, getGetSessionQueryKey, getListSessionsQueryKey, useListExercises, useDeleteSession, useListSessions, useListExerciseCategories, useCreateExercise, getListExercisesQueryKey } from "@workspace/api-client-react";
 import { Badge } from "@/components/ui/badge";
 import { useParams, Link, useLocation } from "wouter";
-import { ArrowLeft, Check, Plus, Trash2, Timer, Sparkles, Minus, Loader2, X, ChevronDown, ChevronUp, History, Dumbbell, CopyPlus } from "lucide-react";
+import { ArrowLeft, Check, Plus, Trash2, Timer, Sparkles, Minus, Loader2, X, ChevronDown, ChevronUp, History, Dumbbell, CopyPlus, PenLine, ToggleLeft, ToggleRight } from "lucide-react";
 import { format } from "date-fns";
 import { useState, useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -46,11 +46,14 @@ export default function SessionDetail() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [openExerciseId, setOpenExerciseId] = useState<string | null>(null);
   const [pendingSetOps, setPendingSetOps] = useState<Set<string>>(new Set());
-  const [addTab, setAddTab] = useState<"library" | "history">("library");
+  const [addTab, setAddTab] = useState<"library" | "history" | "create">("library");
   const [expandedPastSession, setExpandedPastSession] = useState<string | null>(null);
+  const [newEx, setNewEx] = useState({ name: "", category: "chest", equipment: "", defaultSets: "3", defaultReps: "10", defaultRestSeconds: "60", difficulty: "beginner" as "beginner" | "intermediate" | "advanced", isCompound: false });
 
   const { data: allExercises } = useListExercises();
   const { data: allSessions } = useListSessions();
+  const { data: categories } = useListExerciseCategories();
+  const createExercise = useCreateExercise();
 
   useEffect(() => {
     if (restRemaining > 0) {
@@ -541,11 +544,18 @@ export default function SessionDetail() {
                   Library
                 </button>
                 <button
-                  className={`flex items-center gap-1.5 pb-3 px-1 text-sm font-black uppercase tracking-wider border-b-2 transition-colors ${addTab === "history" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+                  className={`flex items-center gap-1.5 pb-3 px-1 mr-5 text-sm font-black uppercase tracking-wider border-b-2 transition-colors ${addTab === "history" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
                   onClick={() => setAddTab("history")}
                 >
                   <History className="w-3.5 h-3.5" />
-                  Past Session
+                  Past
+                </button>
+                <button
+                  className={`flex items-center gap-1.5 pb-3 px-1 text-sm font-black uppercase tracking-wider border-b-2 transition-colors ${addTab === "create" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+                  onClick={() => setAddTab("create")}
+                >
+                  <PenLine className="w-3.5 h-3.5" />
+                  Create
                 </button>
               </div>
 
@@ -577,6 +587,119 @@ export default function SessionDetail() {
                       );
                     })}
                   </>
+                )}
+
+                {/* ── Create tab ── */}
+                {addTab === "create" && (
+                  <div className="space-y-4">
+                    {/* Name */}
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-black uppercase tracking-widest text-muted-foreground">Exercise Name *</label>
+                      <Input
+                        placeholder="e.g. Bulgarian Split Squat"
+                        value={newEx.name}
+                        onChange={e => setNewEx(p => ({ ...p, name: e.target.value }))}
+                        className="bg-muted/20 border-card-border"
+                        autoComplete="off"
+                      />
+                    </div>
+                    {/* Category */}
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-black uppercase tracking-widest text-muted-foreground">Category *</label>
+                      <div className="flex flex-wrap gap-2">
+                        {(categories ?? []).map((c: { id: string; name: string }) => (
+                          <button
+                            key={c.id}
+                            onClick={() => setNewEx(p => ({ ...p, category: c.id }))}
+                            className={`px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider border transition-colors ${newEx.category === c.id ? "bg-primary text-primary-foreground border-primary" : "bg-card border-card-border text-muted-foreground hover:text-foreground"}`}
+                          >
+                            {c.name}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    {/* Equipment */}
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-black uppercase tracking-widest text-muted-foreground">Equipment</label>
+                      <Input
+                        placeholder="e.g. Barbell, Dumbbell, Bodyweight"
+                        value={newEx.equipment}
+                        onChange={e => setNewEx(p => ({ ...p, equipment: e.target.value }))}
+                        className="bg-muted/20 border-card-border"
+                        autoComplete="off"
+                      />
+                    </div>
+                    {/* Sets / Reps / Rest */}
+                    <div className="grid grid-cols-3 gap-3">
+                      {[["Sets", "defaultSets"], ["Reps", "defaultReps"], ["Rest (s)", "defaultRestSeconds"]].map(([label, key]) => (
+                        <div key={key} className="space-y-1.5">
+                          <label className="text-xs font-black uppercase tracking-widest text-muted-foreground">{label}</label>
+                          <Input
+                            type="number"
+                            min="1"
+                            value={newEx[key as keyof typeof newEx] as string}
+                            onChange={e => setNewEx(p => ({ ...p, [key]: e.target.value }))}
+                            className="bg-muted/20 border-card-border text-center"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                    {/* Difficulty */}
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-black uppercase tracking-widest text-muted-foreground">Difficulty</label>
+                      <div className="flex gap-2">
+                        {(["beginner", "intermediate", "advanced"] as const).map(d => (
+                          <button
+                            key={d}
+                            onClick={() => setNewEx(p => ({ ...p, difficulty: d }))}
+                            className={`px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider border transition-colors ${newEx.difficulty === d ? "bg-primary text-primary-foreground border-primary" : "bg-card border-card-border text-muted-foreground hover:text-foreground"}`}
+                          >
+                            {d}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    {/* Is Compound */}
+                    <button
+                      onClick={() => setNewEx(p => ({ ...p, isCompound: !p.isCompound }))}
+                      className="w-full flex items-center justify-between p-3 rounded-lg border border-card-border bg-muted/10 hover:bg-muted/20 transition-colors"
+                    >
+                      <div className="text-left">
+                        <div className="text-sm font-black uppercase tracking-wider">Compound Movement</div>
+                        <div className="text-xs text-muted-foreground mt-0.5">Works multiple muscle groups</div>
+                      </div>
+                      {newEx.isCompound
+                        ? <ToggleRight className="w-7 h-7 text-primary shrink-0" />
+                        : <ToggleLeft className="w-7 h-7 text-muted-foreground shrink-0" />}
+                    </button>
+                    {/* Submit */}
+                    <Button
+                      className="w-full h-12 font-black uppercase tracking-widest"
+                      disabled={!newEx.name.trim() || createExercise.isPending}
+                      onClick={async () => {
+                        try {
+                          const created = await createExercise.mutateAsync({ data: {
+                            name: newEx.name.trim(),
+                            category: newEx.category,
+                            equipment: newEx.equipment || undefined,
+                            defaultSets: parseInt(newEx.defaultSets) || 3,
+                            defaultReps: parseInt(newEx.defaultReps) || 10,
+                            defaultRestSeconds: parseInt(newEx.defaultRestSeconds) || 60,
+                            difficulty: newEx.difficulty,
+                            isCompound: newEx.isCompound,
+                          }});
+                          await queryClient.invalidateQueries({ queryKey: getListExercisesQueryKey() });
+                          handleAddExercise(created.id, created.defaultSets, created.defaultReps, created.defaultRestSeconds);
+                          setNewEx({ name: "", category: "chest", equipment: "", defaultSets: "3", defaultReps: "10", defaultRestSeconds: "60", difficulty: "beginner", isCompound: false });
+                          setAddTab("library");
+                        } catch {
+                          // error handled silently; user can retry
+                        }
+                      }}
+                    >
+                      {createExercise.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Create & Add to Session"}
+                    </Button>
+                  </div>
                 )}
 
                 {/* ── Past Session tab ── */}
