@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  TextInput, ActivityIndicator, Alert, Modal, FlatList, Platform,
+  TextInput, ActivityIndicator, Alert, Modal, FlatList, Platform, Image,
 } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -47,6 +47,7 @@ export default function SessionDetailScreen() {
   const deleteExerciseMutation = useDeleteExercise();
 
   const [editingExercise, setEditingExercise] = useState<Exercise | null>(null);
+  const [howToExercise, setHowToExercise] = useState<Exercise | null>(null);
 
   const startEditExercise = (ex: Exercise) => {
     setEditingExercise(ex);
@@ -307,6 +308,12 @@ export default function SessionDetailScreen() {
                   </Text>
                 </View>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                  <TouchableOpacity
+                    onPress={() => setHowToExercise(se.exercise as Exercise)}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  >
+                    <Ionicons name="information-circle-outline" size={20} color={colors.primary} />
+                  </TouchableOpacity>
                   {isActive && (
                     <TouchableOpacity
                       onPress={() => {
@@ -722,6 +729,57 @@ export default function SessionDetailScreen() {
           )}
         </View>
       </Modal>
+
+      {/* How-to modal */}
+      <Modal visible={!!howToExercise} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setHowToExercise(null)}>
+        {howToExercise && (
+          <View style={[s.howToModal, { paddingTop: insets.top + 16 }]}>
+            <View style={s.howToBar}>
+              <Text style={s.howToTitle}>{howToExercise.name}</Text>
+              <TouchableOpacity onPress={() => setHowToExercise(null)}>
+                <Ionicons name="close" size={24} color={colors.foreground} />
+              </TouchableOpacity>
+            </View>
+            <ScrollView showsVerticalScrollIndicator={false}>
+              {howToExercise.imageUrl ? (
+                <Image source={{ uri: howToExercise.imageUrl }} style={s.howToImage} resizeMode="cover" />
+              ) : null}
+              <View style={s.howToBody}>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 14 }}>
+                  <View style={[s.howToBadge, { backgroundColor: `${colors.primary}20` }]}>
+                    <Text style={[s.howToBadgeText, { color: colors.primary }]}>{howToExercise.categoryName}</Text>
+                  </View>
+                  {howToExercise.equipment ? (
+                    <View style={s.howToBadge}>
+                      <Text style={s.howToBadgeText}>{howToExercise.equipment}</Text>
+                    </View>
+                  ) : null}
+                  {howToExercise.difficulty ? (
+                    <View style={s.howToBadge}>
+                      <Text style={[s.howToBadgeText, { textTransform: "capitalize" }]}>{howToExercise.difficulty}</Text>
+                    </View>
+                  ) : null}
+                </View>
+                {howToExercise.description ? (
+                  <Text style={s.howToDesc}>{howToExercise.description}</Text>
+                ) : null}
+                {howToExercise.muscleGroups && howToExercise.muscleGroups.length > 0 ? (
+                  <View style={{ marginTop: 16 }}>
+                    <Text style={s.howToSectionLabel}>MUSCLES WORKED</Text>
+                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
+                      {howToExercise.muscleGroups.map((mg: string) => (
+                        <View key={mg} style={[s.howToBadge, { backgroundColor: `${colors.primary}18` }]}>
+                          <Text style={[s.howToBadgeText, { color: colors.primary }]}>{mg}</Text>
+                        </View>
+                      ))}
+                    </View>
+                  </View>
+                ) : null}
+              </View>
+            </ScrollView>
+          </View>
+        )}
+      </Modal>
     </View>
   );
 }
@@ -805,5 +863,14 @@ function makeStyles(colors: ReturnType<typeof import("@/hooks/useColors").useCol
     saveBtn: { backgroundColor: colors.primary, borderRadius: colors.radius, height: 52, alignItems: "center", justifyContent: "center", marginTop: 8 },
     saveBtnDisabled: { opacity: 0.45 },
     saveBtnText: { fontFamily: "Inter_700Bold", fontSize: 13, color: colors.primaryForeground, letterSpacing: 2 },
+    howToModal: { flex: 1, backgroundColor: colors.background },
+    howToBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingBottom: 12 },
+    howToTitle: { fontSize: 18, fontFamily: "Inter_700Bold", color: colors.foreground, textTransform: "uppercase", flex: 1, marginRight: 8 },
+    howToImage: { width: "100%", height: 220 },
+    howToBody: { padding: 16 },
+    howToDesc: { fontSize: 15, fontFamily: "Inter_400Regular", color: colors.mutedForeground, lineHeight: 22 },
+    howToSectionLabel: { fontSize: 11, fontFamily: "Inter_700Bold", color: colors.mutedForeground, letterSpacing: 2 },
+    howToBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
+    howToBadgeText: { fontSize: 12, fontFamily: "Inter_600SemiBold", color: colors.mutedForeground },
   });
 }

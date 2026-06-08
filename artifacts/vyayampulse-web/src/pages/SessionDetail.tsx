@@ -2,7 +2,7 @@ import { useGetSession, useUpdateSession, useLogSet, useUpdateRestTime, useGetAi
 import type { Exercise, WorkoutSession, SetLog } from "@workspace/api-client-react";
 import { Badge } from "@/components/ui/badge";
 import { useParams, Link, useLocation } from "wouter";
-import { ArrowLeft, Check, Plus, Trash2, Timer, Sparkles, Minus, Loader2, X, ChevronDown, ChevronUp, History, Dumbbell, CopyPlus, PenLine, ToggleLeft, ToggleRight } from "lucide-react";
+import { ArrowLeft, Check, Plus, Trash2, Timer, Sparkles, Minus, Loader2, X, ChevronDown, ChevronUp, History, Dumbbell, CopyPlus, PenLine, ToggleLeft, ToggleRight, Info } from "lucide-react";
 import { format } from "date-fns";
 import { useState, useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -55,6 +55,7 @@ export default function SessionDetail() {
   const [librarySearch, setLibrarySearch] = useState("");
   const [newEx, setNewEx] = useState({ name: "", category: "chest", equipment: "", defaultSets: "3", defaultReps: "10", defaultRestSeconds: "60", difficulty: "beginner" as "beginner" | "intermediate" | "advanced", isCompound: false });
   const [editingExercise, setEditingExercise] = useState<Exercise | null>(null);
+  const [howToExercise, setHowToExercise] = useState<Exercise | null>(null);
 
   const { data: allExercises } = useListExercises();
   const { data: allSessions } = useListSessions();
@@ -377,6 +378,18 @@ export default function SessionDetail() {
                   </div>
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="text-muted-foreground hover:text-primary"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setHowToExercise(se.exercise as Exercise);
+                    }}
+                    title="How to do this exercise"
+                  >
+                    <Info className="w-4 h-4" />
+                  </Button>
                   {isActive && (
                     <Button
                       variant="ghost"
@@ -958,6 +971,45 @@ export default function SessionDetail() {
           </Dialog>
         )}
       </div>
+
+      {/* How-to modal */}
+      {howToExercise && (
+        <Dialog open={!!howToExercise} onOpenChange={(o) => { if (!o) setHowToExercise(null); }}>
+          <DialogContent className="bg-card border-card-border sm:max-w-md p-0 overflow-hidden">
+            {howToExercise.imageUrl && (
+              <img
+                src={howToExercise.imageUrl}
+                alt={howToExercise.name}
+                className="w-full h-52 object-cover"
+              />
+            )}
+            <div className="p-5 space-y-3">
+              <div>
+                <h2 className="text-xl font-black uppercase tracking-tight">{howToExercise.name}</h2>
+                <div className="flex items-center gap-2 mt-1">
+                  <span className="text-xs font-bold uppercase tracking-wider text-primary">{howToExercise.categoryName}</span>
+                  {howToExercise.equipment && (
+                    <span className="text-xs text-muted-foreground font-medium">· {howToExercise.equipment}</span>
+                  )}
+                  {howToExercise.difficulty && (
+                    <span className="text-xs text-muted-foreground font-medium capitalize">· {howToExercise.difficulty}</span>
+                  )}
+                </div>
+              </div>
+              {howToExercise.description && (
+                <p className="text-sm text-muted-foreground leading-relaxed">{howToExercise.description}</p>
+              )}
+              {howToExercise.muscleGroups && howToExercise.muscleGroups.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {howToExercise.muscleGroups.map((mg: string) => (
+                    <span key={mg} className="text-xs bg-primary/10 text-primary font-bold px-2 py-0.5 rounded-full">{mg}</span>
+                  ))}
+                </div>
+              )}
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   );
 }
