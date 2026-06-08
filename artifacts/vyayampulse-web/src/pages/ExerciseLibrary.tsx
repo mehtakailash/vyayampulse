@@ -154,7 +154,7 @@ export default function ExerciseLibrary() {
                     <div className="w-[108px] h-[81px] shrink-0 flex items-center justify-center bg-background/60 border-r border-card-border">
                       <MuscleDiagram muscleGroups={ex.muscleGroups} size="sm" />
                     </div>
-                    <div className="p-4 flex-1 min-w-0 flex flex-col justify-center pr-20">
+                    <div className="p-4 flex-1 min-w-0 flex flex-col justify-center pr-10">
                       <div className="flex items-start gap-2 mb-1.5 flex-wrap">
                         <h3 className="font-bold text-base leading-tight hover:text-primary transition-colors">{ex.name}</h3>
                         {ex.isCustom && <span className="text-[10px] font-black uppercase tracking-widest text-primary border border-primary/40 px-1.5 py-0.5 rounded bg-primary/10 shrink-0">Custom</span>}
@@ -170,37 +170,38 @@ export default function ExerciseLibrary() {
                   </div>
                 </Card>
               </Link>
-              <div className="absolute right-3 top-1/2 -translate-y-1/2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                <button
-                  className={`p-2 rounded-lg bg-card border transition-colors ${ex.isFavorite ? "border-red-500/40 text-red-500 hover:bg-red-500/10" : "border-card-border text-muted-foreground hover:text-red-500 hover:bg-red-500/10"}`}
-                  title={ex.isFavorite ? "Remove from favorites" : "Add to favorites"}
-                  onClick={async (e) => {
+              {/* heart — always visible */}
+              <button
+                className={`absolute right-3 top-1/2 -translate-y-1/2 p-2 rounded-lg bg-card border transition-colors z-10 ${ex.isFavorite ? "border-red-500/40 text-red-500 hover:bg-red-500/10" : "border-card-border text-muted-foreground hover:text-red-500 hover:bg-red-500/10"}`}
+                title={ex.isFavorite ? "Remove from favorites" : "Add to favorites"}
+                onClick={async (e) => {
+                  e.preventDefault();
+                  if (ex.isFavorite) {
+                    await unfavoriteMutation.mutateAsync({ id: ex.id });
+                  } else {
+                    await favoriteMutation.mutateAsync({ id: ex.id });
+                  }
+                  queryClient.invalidateQueries({ queryKey: getListExercisesQueryKey() });
+                }}
+              >
+                <Heart className={`w-4 h-4 ${ex.isFavorite ? "fill-current" : ""}`} />
+              </button>
+              {/* edit/delete — hover only, for custom exercises */}
+              {ex.isCustom && (
+                <div className="absolute right-12 top-1/2 -translate-y-1/2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity z-10">
+                  <button className="p-2 rounded-lg bg-card border border-card-border hover:bg-muted/40 text-muted-foreground hover:text-foreground transition-colors" title="Edit" onClick={() => startEdit(ex)}>
+                    <PenLine className="w-3.5 h-3.5" />
+                  </button>
+                  <button className="p-2 rounded-lg bg-card border border-card-border hover:bg-destructive/20 text-muted-foreground hover:text-destructive transition-colors" title="Delete" onClick={async (e) => {
                     e.preventDefault();
-                    if (ex.isFavorite) {
-                      await unfavoriteMutation.mutateAsync({ id: ex.id });
-                    } else {
-                      await favoriteMutation.mutateAsync({ id: ex.id });
-                    }
-                    queryClient.invalidateQueries({ queryKey: getListExercisesQueryKey() });
-                  }}
-                >
-                  <Heart className={`w-3.5 h-3.5 ${ex.isFavorite ? "fill-current" : ""}`} />
-                </button>
-                {ex.isCustom && (
-                  <>
-                    <button className="p-2 rounded-lg bg-card border border-card-border hover:bg-muted/40 text-muted-foreground hover:text-foreground transition-colors" title="Edit" onClick={() => startEdit(ex)}>
-                      <PenLine className="w-3.5 h-3.5" />
-                    </button>
-                    <button className="p-2 rounded-lg bg-card border border-card-border hover:bg-destructive/20 text-muted-foreground hover:text-destructive transition-colors" title="Delete" onClick={async () => {
-                      if (!confirm(`Delete "${ex.name}"? This cannot be undone.`)) return;
-                      await deleteExerciseMutation.mutateAsync({ id: ex.id });
-                      await queryClient.invalidateQueries({ queryKey: getListExercisesQueryKey() });
-                    }}>
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </>
-                )}
-              </div>
+                    if (!confirm(`Delete "${ex.name}"? This cannot be undone.`)) return;
+                    await deleteExerciseMutation.mutateAsync({ id: ex.id });
+                    await queryClient.invalidateQueries({ queryKey: getListExercisesQueryKey() });
+                  }}>
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
             </div>
           ))}
           {exercises?.length === 0 && (
