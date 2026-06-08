@@ -41,6 +41,7 @@ import type {
   LogSetBody,
   SuccessResponse,
   UpdateExerciseBody,
+  UpdatePlannedSetsBody,
   UpdateProfileRequest,
   UpdateRestTimeBody,
   UpdateSessionBody,
@@ -812,6 +813,146 @@ export const useDeleteExercise = <TError = ErrorType<ErrorResponse>,
         TContext
       > => {
       return useMutation(getDeleteExerciseMutationOptions(options));
+    }
+
+export const getFavoriteExerciseUrl = (id: string,) => {
+
+
+
+
+  return `/api/exercises/${id}/favorite`
+}
+
+/**
+ * @summary Mark an exercise as favorite
+ */
+export const favoriteExercise = async (id: string, options?: RequestInit): Promise<Exercise> => {
+
+  return customFetch<Exercise>(getFavoriteExerciseUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getFavoriteExerciseMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof favoriteExercise>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof favoriteExercise>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['favoriteExercise'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof favoriteExercise>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  favoriteExercise(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type FavoriteExerciseMutationResult = NonNullable<Awaited<ReturnType<typeof favoriteExercise>>>
+
+    export type FavoriteExerciseMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Mark an exercise as favorite
+ */
+export const useFavoriteExercise = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof favoriteExercise>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof favoriteExercise>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+      return useMutation(getFavoriteExerciseMutationOptions(options));
+    }
+
+export const getUnfavoriteExerciseUrl = (id: string,) => {
+
+
+
+
+  return `/api/exercises/${id}/favorite`
+}
+
+/**
+ * @summary Remove an exercise from favorites
+ */
+export const unfavoriteExercise = async (id: string, options?: RequestInit): Promise<Exercise> => {
+
+  return customFetch<Exercise>(getUnfavoriteExerciseUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getUnfavoriteExerciseMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unfavoriteExercise>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof unfavoriteExercise>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['unfavoriteExercise'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof unfavoriteExercise>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  unfavoriteExercise(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UnfavoriteExerciseMutationResult = NonNullable<Awaited<ReturnType<typeof unfavoriteExercise>>>
+
+    export type UnfavoriteExerciseMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Remove an exercise from favorites
+ */
+export const useUnfavoriteExercise = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unfavoriteExercise>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof unfavoriteExercise>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+      return useMutation(getUnfavoriteExerciseMutationOptions(options));
     }
 
 export const getListWorkoutsUrl = () => {
@@ -1979,6 +2120,80 @@ export const useAddExerciseToSession = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getAddExerciseToSessionMutationOptions(options));
+    }
+
+export const getPatchSessionExercisePlannedSetsUrl = (id: string,
+    exerciseId: string,) => {
+
+
+
+
+  return `/api/sessions/${id}/exercises/${exerciseId}/planned-sets`
+}
+
+/**
+ * @summary Update planned set count for an exercise in a session
+ */
+export const patchSessionExercisePlannedSets = async (id: string,
+    exerciseId: string,
+    updatePlannedSetsBody: UpdatePlannedSetsBody, options?: RequestInit): Promise<SuccessResponse> => {
+
+  return customFetch<SuccessResponse>(getPatchSessionExercisePlannedSetsUrl(id,exerciseId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      updatePlannedSetsBody,)
+  }
+);}
+
+
+
+
+export const getPatchSessionExercisePlannedSetsMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof patchSessionExercisePlannedSets>>, TError,{id: string;exerciseId: string;data: BodyType<UpdatePlannedSetsBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof patchSessionExercisePlannedSets>>, TError,{id: string;exerciseId: string;data: BodyType<UpdatePlannedSetsBody>}, TContext> => {
+
+const mutationKey = ['patchSessionExercisePlannedSets'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof patchSessionExercisePlannedSets>>, {id: string;exerciseId: string;data: BodyType<UpdatePlannedSetsBody>}> = (props) => {
+          const {id,exerciseId,data} = props ?? {};
+
+          return  patchSessionExercisePlannedSets(id,exerciseId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PatchSessionExercisePlannedSetsMutationResult = NonNullable<Awaited<ReturnType<typeof patchSessionExercisePlannedSets>>>
+    export type PatchSessionExercisePlannedSetsMutationBody = BodyType<UpdatePlannedSetsBody>
+    export type PatchSessionExercisePlannedSetsMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Update planned set count for an exercise in a session
+ */
+export const usePatchSessionExercisePlannedSets = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof patchSessionExercisePlannedSets>>, TError,{id: string;exerciseId: string;data: BodyType<UpdatePlannedSetsBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof patchSessionExercisePlannedSets>>,
+        TError,
+        {id: string;exerciseId: string;data: BodyType<UpdatePlannedSetsBody>},
+        TContext
+      > => {
+      return useMutation(getPatchSessionExercisePlannedSetsMutationOptions(options));
     }
 
 export const getRemoveExerciseFromSessionUrl = (id: string,

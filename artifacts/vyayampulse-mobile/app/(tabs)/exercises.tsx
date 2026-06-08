@@ -6,7 +6,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
-import { useListExercises, useListExerciseCategories, useUpdateExercise, useDeleteExercise, getListExercisesQueryKey } from "@workspace/api-client-react";
+import { useListExercises, useListExerciseCategories, useUpdateExercise, useDeleteExercise, useFavoriteExercise, useUnfavoriteExercise, getListExercisesQueryKey } from "@workspace/api-client-react";
 import type { Exercise } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useColors } from "@/hooks/useColors";
@@ -21,6 +21,8 @@ export default function ExercisesScreen() {
   const [editForm, setEditForm] = useState({ name: "", category: "chest", equipment: "", defaultSets: "3", defaultReps: "10", defaultRestSeconds: "60", difficulty: "beginner" as "beginner" | "intermediate" | "advanced", isCompound: false });
   const updateExerciseMutation = useUpdateExercise();
   const deleteExerciseMutation = useDeleteExercise();
+  const favoriteMutation = useFavoriteExercise();
+  const unfavoriteMutation = useUnfavoriteExercise();
 
   const startEdit = (ex: Exercise) => {
     setEditingExercise(ex);
@@ -147,6 +149,20 @@ export default function ExercisesScreen() {
                     </TouchableOpacity>
                   </>
                 )}
+                <TouchableOpacity
+                  style={[s.iconBtn, { marginRight: 2 }]}
+                  onPress={async (e) => {
+                    e.stopPropagation?.();
+                    if (item.isFavorite) {
+                      await unfavoriteMutation.mutateAsync({ id: item.id });
+                    } else {
+                      await favoriteMutation.mutateAsync({ id: item.id });
+                    }
+                    queryClient.invalidateQueries({ queryKey: getListExercisesQueryKey() });
+                  }}
+                >
+                  <Ionicons name={item.isFavorite ? "heart" : "heart-outline"} size={18} color={item.isFavorite ? "#ef4444" : colors.mutedForeground} />
+                </TouchableOpacity>
                 {item.isCompound && (
                   <View style={s.compoundBadge}>
                     <Text style={s.compoundText}>Compound</Text>

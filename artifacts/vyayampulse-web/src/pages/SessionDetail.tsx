@@ -1,8 +1,8 @@
-import { useGetSession, useUpdateSession, useLogSet, useUpdateRestTime, useGetAiRestSuggestion, useAddExerciseToSession, useRemoveExerciseFromSession, getGetSessionQueryKey, getListSessionsQueryKey, useListExercises, useDeleteSession, useListSessions, useListExerciseCategories, useCreateExercise, useUpdateExercise, useDeleteExercise, getListExercisesQueryKey, usePauseSession, useResumeSession } from "@workspace/api-client-react";
+import { useGetSession, useUpdateSession, useLogSet, useUpdateRestTime, useGetAiRestSuggestion, useAddExerciseToSession, useRemoveExerciseFromSession, getGetSessionQueryKey, getListSessionsQueryKey, useListExercises, useDeleteSession, useListSessions, useListExerciseCategories, useCreateExercise, useUpdateExercise, useDeleteExercise, getListExercisesQueryKey, usePauseSession, useResumeSession, useRepeatSession } from "@workspace/api-client-react";
 import type { Exercise, WorkoutSession, SetLog } from "@workspace/api-client-react";
 import { Badge } from "@/components/ui/badge";
 import { useParams, Link, useLocation } from "wouter";
-import { ArrowLeft, Check, Plus, Trash2, Timer, Sparkles, Minus, Loader2, X, ChevronDown, ChevronUp, History, Dumbbell, CopyPlus, PenLine, ToggleLeft, ToggleRight, Info } from "lucide-react";
+import { ArrowLeft, Check, Plus, Trash2, Timer, Sparkles, Minus, Loader2, X, ChevronDown, ChevronUp, History, Dumbbell, CopyPlus, PenLine, ToggleLeft, ToggleRight, Info, RotateCcw } from "lucide-react";
 import { ExerciseAnimation } from "@/components/ExerciseAnimation";
 import { format } from "date-fns";
 import { useState, useEffect } from "react";
@@ -43,6 +43,7 @@ export default function SessionDetail() {
   const updateRestTime = useUpdateRestTime();
   const getAiRest = useGetAiRestSuggestion();
   const deleteSessionMutation = useDeleteSession();
+  const repeatSession = useRepeatSession();
 
   const [restRemaining, setRestRemaining] = useState<number>(0);
   const [timerMinimized, setTimerMinimized] = useState(false);
@@ -210,23 +211,42 @@ export default function SessionDetail() {
         </Link>
         <div className="flex gap-2">
           {!isActive && (
-            <Button
-              variant="ghost"
-              size="icon"
-              className="text-muted-foreground hover:text-destructive"
-              onClick={() => {
-                if (!confirm("Delete this session? This cannot be undone.")) return;
-                deleteSessionMutation.mutate({ id: id! }, {
-                  onSuccess: () => {
-                    queryClient.invalidateQueries({ queryKey: getListSessionsQueryKey() });
-                    setLocation("/history");
-                  }
-                });
-              }}
-              data-testid="button-delete-session"
-            >
-              <Trash2 className="w-4 h-4" />
-            </Button>
+            <>
+              <Button
+                variant="outline"
+                className="font-bold uppercase tracking-widest border-primary/40 text-primary hover:bg-primary/10 gap-1.5"
+                disabled={repeatSession.isPending}
+                onClick={() => {
+                  repeatSession.mutate({ id: id! }, {
+                    onSuccess: (newSession) => {
+                      queryClient.invalidateQueries({ queryKey: getListSessionsQueryKey() });
+                      setLocation(`/session/${newSession.id}`);
+                    }
+                  });
+                }}
+                data-testid="button-repeat-session"
+              >
+                {repeatSession.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <RotateCcw className="w-4 h-4" />}
+                Repeat
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="text-muted-foreground hover:text-destructive"
+                onClick={() => {
+                  if (!confirm("Delete this session? This cannot be undone.")) return;
+                  deleteSessionMutation.mutate({ id: id! }, {
+                    onSuccess: () => {
+                      queryClient.invalidateQueries({ queryKey: getListSessionsQueryKey() });
+                      setLocation("/history");
+                    }
+                  });
+                }}
+                data-testid="button-delete-session"
+              >
+                <Trash2 className="w-4 h-4" />
+              </Button>
+            </>
           )}
           {isActive && !session.pausedAt && (
             <Button
@@ -977,7 +997,7 @@ export default function SessionDetail() {
       {howToExercise && (
         <Dialog open={!!howToExercise} onOpenChange={(o) => { if (!o) setHowToExercise(null); }}>
           <DialogContent className="bg-card border-card-border sm:max-w-md p-0 overflow-hidden">
-            <ExerciseAnimation exerciseId={howToExercise.id} category={howToExercise.categoryName} className="w-full h-52 rounded-none" />
+            <ExerciseAnimation exerciseId={howToExercise.id} category={howToExercise.category} className="w-full h-52 rounded-none" />
             <div className="p-5 space-y-3">
               <div>
                 <h2 className="text-xl font-black uppercase tracking-tight">{howToExercise.name}</h2>

@@ -136,6 +136,20 @@ def init_db():
             conn.commit()
         except Exception:
             pass
+        # Migration: exercise favorites
+        try:
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS exercise_favorites (
+                    id TEXT PRIMARY KEY,
+                    owner_id TEXT NOT NULL,
+                    exercise_id TEXT NOT NULL,
+                    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+                    UNIQUE(owner_id, exercise_id)
+                )
+            """)
+            conn.commit()
+        except Exception:
+            pass
     finally:
         conn.close()
 

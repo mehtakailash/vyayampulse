@@ -93,7 +93,8 @@ export const ListExercisesResponseItem = zod.object({
   "difficulty": zod.enum(['beginner', 'intermediate', 'advanced']),
   "isCompound": zod.boolean(),
   "imageUrl": zod.string().nullish(),
-  "isCustom": zod.boolean().nullish()
+  "isCustom": zod.boolean().nullish(),
+  "isFavorite": zod.boolean().nullish()
 })
 export const ListExercisesResponse = zod.array(ListExercisesResponseItem)
 
@@ -147,7 +148,8 @@ export const GetExerciseResponse = zod.object({
   "difficulty": zod.enum(['beginner', 'intermediate', 'advanced']),
   "isCompound": zod.boolean(),
   "imageUrl": zod.string().nullish(),
-  "isCustom": zod.boolean().nullish()
+  "isCustom": zod.boolean().nullish(),
+  "isFavorite": zod.boolean().nullish()
 })
 
 
@@ -184,7 +186,8 @@ export const UpdateExerciseResponse = zod.object({
   "difficulty": zod.enum(['beginner', 'intermediate', 'advanced']),
   "isCompound": zod.boolean(),
   "imageUrl": zod.string().nullish(),
-  "isCustom": zod.boolean().nullish()
+  "isCustom": zod.boolean().nullish(),
+  "isFavorite": zod.boolean().nullish()
 })
 
 
@@ -193,6 +196,41 @@ export const UpdateExerciseResponse = zod.object({
  */
 export const DeleteExerciseParams = zod.object({
   "id": zod.coerce.string()
+})
+
+
+/**
+ * @summary Mark an exercise as favorite
+ */
+export const FavoriteExerciseParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+
+/**
+ * @summary Remove an exercise from favorites
+ */
+export const UnfavoriteExerciseParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const UnfavoriteExerciseResponse = zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "category": zod.string(),
+  "categoryName": zod.string(),
+  "muscleGroups": zod.array(zod.string()),
+  "equipment": zod.string(),
+  "description": zod.string(),
+  "defaultSets": zod.number(),
+  "defaultReps": zod.number(),
+  "defaultWeightKg": zod.number().nullish(),
+  "defaultRestSeconds": zod.number(),
+  "difficulty": zod.enum(['beginner', 'intermediate', 'advanced']),
+  "isCompound": zod.boolean(),
+  "imageUrl": zod.string().nullish(),
+  "isCustom": zod.boolean().nullish(),
+  "isFavorite": zod.boolean().nullish()
 })
 
 
@@ -220,7 +258,8 @@ export const ListWorkoutsResponseItem = zod.object({
   "difficulty": zod.enum(['beginner', 'intermediate', 'advanced']),
   "isCompound": zod.boolean(),
   "imageUrl": zod.string().nullish(),
-  "isCustom": zod.boolean().nullish()
+  "isCustom": zod.boolean().nullish(),
+  "isFavorite": zod.boolean().nullish()
 }),
   "order": zod.number(),
   "sets": zod.number(),
@@ -274,7 +313,8 @@ export const GetWorkoutResponse = zod.object({
   "difficulty": zod.enum(['beginner', 'intermediate', 'advanced']),
   "isCompound": zod.boolean(),
   "imageUrl": zod.string().nullish(),
-  "isCustom": zod.boolean().nullish()
+  "isCustom": zod.boolean().nullish(),
+  "isFavorite": zod.boolean().nullish()
 }),
   "order": zod.number(),
   "sets": zod.number(),
@@ -322,7 +362,8 @@ export const UpdateWorkoutResponse = zod.object({
   "difficulty": zod.enum(['beginner', 'intermediate', 'advanced']),
   "isCompound": zod.boolean(),
   "imageUrl": zod.string().nullish(),
-  "isCustom": zod.boolean().nullish()
+  "isCustom": zod.boolean().nullish(),
+  "isFavorite": zod.boolean().nullish()
 }),
   "order": zod.number(),
   "sets": zod.number(),
@@ -385,7 +426,8 @@ export const AddExerciseToWorkoutResponse = zod.object({
   "difficulty": zod.enum(['beginner', 'intermediate', 'advanced']),
   "isCompound": zod.boolean(),
   "imageUrl": zod.string().nullish(),
-  "isCustom": zod.boolean().nullish()
+  "isCustom": zod.boolean().nullish(),
+  "isFavorite": zod.boolean().nullish()
 }),
   "order": zod.number(),
   "sets": zod.number(),
@@ -429,7 +471,8 @@ export const RemoveExerciseFromWorkoutResponse = zod.object({
   "difficulty": zod.enum(['beginner', 'intermediate', 'advanced']),
   "isCompound": zod.boolean(),
   "imageUrl": zod.string().nullish(),
-  "isCustom": zod.boolean().nullish()
+  "isCustom": zod.boolean().nullish(),
+  "isFavorite": zod.boolean().nullish()
 }),
   "order": zod.number(),
   "sets": zod.number(),
@@ -472,7 +515,8 @@ export const ListSessionsResponseItem = zod.object({
   "difficulty": zod.enum(['beginner', 'intermediate', 'advanced']),
   "isCompound": zod.boolean(),
   "imageUrl": zod.string().nullish(),
-  "isCustom": zod.boolean().nullish()
+  "isCustom": zod.boolean().nullish(),
+  "isFavorite": zod.boolean().nullish()
 }),
   "order": zod.number(),
   "plannedSets": zod.number(),
@@ -537,7 +581,8 @@ export const GetSessionResponse = zod.object({
   "difficulty": zod.enum(['beginner', 'intermediate', 'advanced']),
   "isCompound": zod.boolean(),
   "imageUrl": zod.string().nullish(),
-  "isCustom": zod.boolean().nullish()
+  "isCustom": zod.boolean().nullish(),
+  "isFavorite": zod.boolean().nullish()
 }),
   "order": zod.number(),
   "plannedSets": zod.number(),
@@ -608,7 +653,8 @@ export const UpdateSessionResponse = zod.object({
   "difficulty": zod.enum(['beginner', 'intermediate', 'advanced']),
   "isCompound": zod.boolean(),
   "imageUrl": zod.string().nullish(),
-  "isCustom": zod.boolean().nullish()
+  "isCustom": zod.boolean().nullish(),
+  "isFavorite": zod.boolean().nullish()
 }),
   "order": zod.number(),
   "plannedSets": zod.number(),
@@ -670,7 +716,8 @@ export const PauseSessionResponse = zod.object({
   "difficulty": zod.enum(['beginner', 'intermediate', 'advanced']),
   "isCompound": zod.boolean(),
   "imageUrl": zod.string().nullish(),
-  "isCustom": zod.boolean().nullish()
+  "isCustom": zod.boolean().nullish(),
+  "isFavorite": zod.boolean().nullish()
 }),
   "order": zod.number(),
   "plannedSets": zod.number(),
@@ -724,7 +771,8 @@ export const ResumeSessionResponse = zod.object({
   "difficulty": zod.enum(['beginner', 'intermediate', 'advanced']),
   "isCompound": zod.boolean(),
   "imageUrl": zod.string().nullish(),
-  "isCustom": zod.boolean().nullish()
+  "isCustom": zod.boolean().nullish(),
+  "isFavorite": zod.boolean().nullish()
 }),
   "order": zod.number(),
   "plannedSets": zod.number(),
@@ -786,7 +834,8 @@ export const AddExerciseToSessionResponse = zod.object({
   "difficulty": zod.enum(['beginner', 'intermediate', 'advanced']),
   "isCompound": zod.boolean(),
   "imageUrl": zod.string().nullish(),
-  "isCustom": zod.boolean().nullish()
+  "isCustom": zod.boolean().nullish(),
+  "isFavorite": zod.boolean().nullish()
 }),
   "order": zod.number(),
   "plannedSets": zod.number(),
@@ -809,6 +858,23 @@ export const AddExerciseToSessionResponse = zod.object({
   "isGuest": zod.boolean(),
   "pausedAt": zod.string().nullish(),
   "pausedDurationSeconds": zod.number()
+})
+
+
+/**
+ * @summary Update planned set count for an exercise in a session
+ */
+export const PatchSessionExercisePlannedSetsParams = zod.object({
+  "id": zod.coerce.string(),
+  "exerciseId": zod.coerce.string()
+})
+
+export const PatchSessionExercisePlannedSetsBody = zod.object({
+  "plannedSets": zod.number()
+})
+
+export const PatchSessionExercisePlannedSetsResponse = zod.object({
+  "success": zod.boolean()
 })
 
 
@@ -841,7 +907,8 @@ export const RemoveExerciseFromSessionResponse = zod.object({
   "difficulty": zod.enum(['beginner', 'intermediate', 'advanced']),
   "isCompound": zod.boolean(),
   "imageUrl": zod.string().nullish(),
-  "isCustom": zod.boolean().nullish()
+  "isCustom": zod.boolean().nullish(),
+  "isFavorite": zod.boolean().nullish()
 }),
   "order": zod.number(),
   "plannedSets": zod.number(),
@@ -904,7 +971,8 @@ export const LogSetResponse = zod.object({
   "difficulty": zod.enum(['beginner', 'intermediate', 'advanced']),
   "isCompound": zod.boolean(),
   "imageUrl": zod.string().nullish(),
-  "isCustom": zod.boolean().nullish()
+  "isCustom": zod.boolean().nullish(),
+  "isFavorite": zod.boolean().nullish()
 }),
   "order": zod.number(),
   "plannedSets": zod.number(),
@@ -963,7 +1031,8 @@ export const UpdateRestTimeResponse = zod.object({
   "difficulty": zod.enum(['beginner', 'intermediate', 'advanced']),
   "isCompound": zod.boolean(),
   "imageUrl": zod.string().nullish(),
-  "isCustom": zod.boolean().nullish()
+  "isCustom": zod.boolean().nullish(),
+  "isFavorite": zod.boolean().nullish()
 }),
   "order": zod.number(),
   "plannedSets": zod.number(),

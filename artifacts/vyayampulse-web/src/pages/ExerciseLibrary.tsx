@@ -1,10 +1,10 @@
-import { useListExercises, useListExerciseCategories, useUpdateExercise, useDeleteExercise, getListExercisesQueryKey } from "@workspace/api-client-react";
+import { useListExercises, useListExerciseCategories, useUpdateExercise, useDeleteExercise, useFavoriteExercise, useUnfavoriteExercise, getListExercisesQueryKey } from "@workspace/api-client-react";
 import type { Exercise } from "@workspace/api-client-react";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Link } from "wouter";
-import { Search, PenLine, Trash2, Loader2, ToggleLeft, ToggleRight, X } from "lucide-react";
+import { Search, PenLine, Trash2, Loader2, ToggleLeft, ToggleRight, X, Heart } from "lucide-react";
 import { useState } from "react";
 import { MuscleDiagram } from "@/components/MuscleDiagram";
 import { useQueryClient } from "@tanstack/react-query";
@@ -18,6 +18,8 @@ export default function ExerciseLibrary() {
   const queryClient = useQueryClient();
   const updateExerciseMutation = useUpdateExercise();
   const deleteExerciseMutation = useDeleteExercise();
+  const favoriteMutation = useFavoriteExercise();
+  const unfavoriteMutation = useUnfavoriteExercise();
 
   const startEdit = (ex: Exercise) => {
     setEditingExercise(ex);
@@ -168,20 +170,37 @@ export default function ExerciseLibrary() {
                   </div>
                 </Card>
               </Link>
-              {ex.isCustom && (
-                <div className="absolute right-3 top-1/2 -translate-y-1/2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                  <button className="p-2 rounded-lg bg-card border border-card-border hover:bg-muted/40 text-muted-foreground hover:text-foreground transition-colors" title="Edit" onClick={() => startEdit(ex)}>
-                    <PenLine className="w-3.5 h-3.5" />
-                  </button>
-                  <button className="p-2 rounded-lg bg-card border border-card-border hover:bg-destructive/20 text-muted-foreground hover:text-destructive transition-colors" title="Delete" onClick={async () => {
-                    if (!confirm(`Delete "${ex.name}"? This cannot be undone.`)) return;
-                    await deleteExerciseMutation.mutateAsync({ id: ex.id });
-                    await queryClient.invalidateQueries({ queryKey: getListExercisesQueryKey() });
-                  }}>
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              )}
+              <div className="absolute right-3 top-1/2 -translate-y-1/2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                <button
+                  className={`p-2 rounded-lg bg-card border transition-colors ${ex.isFavorite ? "border-red-500/40 text-red-500 hover:bg-red-500/10" : "border-card-border text-muted-foreground hover:text-red-500 hover:bg-red-500/10"}`}
+                  title={ex.isFavorite ? "Remove from favorites" : "Add to favorites"}
+                  onClick={async (e) => {
+                    e.preventDefault();
+                    if (ex.isFavorite) {
+                      await unfavoriteMutation.mutateAsync({ id: ex.id });
+                    } else {
+                      await favoriteMutation.mutateAsync({ id: ex.id });
+                    }
+                    queryClient.invalidateQueries({ queryKey: getListExercisesQueryKey() });
+                  }}
+                >
+                  <Heart className={`w-3.5 h-3.5 ${ex.isFavorite ? "fill-current" : ""}`} />
+                </button>
+                {ex.isCustom && (
+                  <>
+                    <button className="p-2 rounded-lg bg-card border border-card-border hover:bg-muted/40 text-muted-foreground hover:text-foreground transition-colors" title="Edit" onClick={() => startEdit(ex)}>
+                      <PenLine className="w-3.5 h-3.5" />
+                    </button>
+                    <button className="p-2 rounded-lg bg-card border border-card-border hover:bg-destructive/20 text-muted-foreground hover:text-destructive transition-colors" title="Delete" onClick={async () => {
+                      if (!confirm(`Delete "${ex.name}"? This cannot be undone.`)) return;
+                      await deleteExerciseMutation.mutateAsync({ id: ex.id });
+                      await queryClient.invalidateQueries({ queryKey: getListExercisesQueryKey() });
+                    }}>
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
           ))}
           {exercises?.length === 0 && (

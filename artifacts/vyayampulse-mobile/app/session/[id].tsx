@@ -11,7 +11,7 @@ import * as Haptics from "expo-haptics";
 import {
   useGetSession, useUpdateSession, useLogSet, useGetAiRestSuggestion,
   useAddExerciseToSession, useRemoveExerciseFromSession, useDeleteSession,
-  usePauseSession, useResumeSession,
+  usePauseSession, useResumeSession, useRepeatSession, usePatchSessionExercisePlannedSets,
   useListExercises, useListSessions, useListExerciseCategories, useCreateExercise,
   useUpdateExercise, useDeleteExercise,
   getGetSessionQueryKey, getListSessionsQueryKey, getListExercisesQueryKey,
@@ -40,6 +40,8 @@ export default function SessionDetailScreen() {
   const addExercise = useAddExerciseToSession();
   const removeExercise = useRemoveExerciseFromSession();
   const deleteSessionMutation = useDeleteSession();
+  const repeatSessionMut = useRepeatSession();
+  const patchSets = usePatchSessionExercisePlannedSets();
   const { data: allExercises } = useListExercises();
   const { data: allSessions } = useListSessions();
   const { data: categories } = useListExerciseCategories();
@@ -208,6 +210,15 @@ export default function SessionDetailScreen() {
     );
   };
 
+  const handleChangePlannedSets = (exerciseId: string, current: number, delta: number, logged: number) => {
+    const next = Math.max(Math.max(1, logged), current + delta);
+    if (next === current) return;
+    patchSets.mutate(
+      { id: id!, exerciseId, data: { plannedSets: next } },
+      { onSuccess: () => queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey(id!) }) }
+    );
+  };
+
   const handleCopyAll = async (exercises: any[]) => {
     const addedIds = new Set((session?.exercises ?? []).map(e => e.exercise.id));
     for (const pe of exercises) {
@@ -262,6 +273,44 @@ export default function SessionDetailScreen() {
             </Text>
             {session.completedAt && <Text style={s.completedLabel}>COMPLETED</Text>}
           </View>
+          {!isActive && (
+            <View style={{ flexDirection: "row", gap: 8, marginTop: 12 }}>
+              <TouchableOpacity
+                style={[s.repeatBtn, repeatSessionMut.isPending && { opacity: 0.5 }]}
+                disabled={repeatSessionMut.isPending}
+                onPress={() => {
+                  repeatSessionMut.mutate({ id: id! }, {
+                    onSuccess: (newSession) => {
+                      queryClient.invalidateQueries({ queryKey: getListSessionsQueryKey() });
+                      router.replace(`/session/${newSession.id}` as any);
+                    }
+                  });
+                }}
+              >
+                <Ionicons name="refresh-outline" size={15} color={colors.primary} />
+                <Text style={s.repeatBtnText}>Repeat</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={s.deleteBtnRow}
+                onPress={() => {
+                  Alert.alert("Delete Session?", "This cannot be undone.", [
+                    { text: "Cancel", style: "cancel" },
+                    { text: "Delete", style: "destructive", onPress: () => {
+                      deleteSessionMutation.mutate({ id: id! }, {
+                        onSuccess: () => {
+                          queryClient.invalidateQueries({ queryKey: getListSessionsQueryKey() });
+                          router.back();
+                        }
+                      });
+                    }}
+                  ]);
+                }}
+              >
+                <Ionicons name="trash-outline" size={15} color={colors.destructive ?? "#ef4444"} />
+                <Text style={s.deleteBtnRowText}>Delete</Text>
+              </TouchableOpacity>
+            </View>
+          )}
         </View>
 
         {/* Rest timer */}
@@ -309,6 +358,26 @@ export default function SessionDetailScreen() {
                   </Text>
                 </View>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                  {isActive && (
+                    <>
+                      <TouchableOpacity
+                        hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+                        disabled={se.plannedSets <= Math.max(1, loggedCount)}
+                        onPress={() => handleChangePlannedSets(se.exerciseId, se.plannedSets, -1, loggedCount)}
+                      >
+                        <Ionicons name="remove-circle-outline" size={20} color={se.plannedSets <= Math.max(1, loggedCount) ? colors.muted : colors.primary} />
+                      </TouchableOpacity>
+                      <Text style={{ fontSize: 12, fontFamily: "Inter_700Bold", color: colors.mutedForeground, minWidth: 22, textAlign: "center" }}>
+                        {se.plannedSets}
+                      </Text>
+                      <TouchableOpacity
+                        hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+                        onPress={() => handleChangePlannedSets(se.exerciseId, se.plannedSets, 1, loggedCount)}
+                      >
+                        <Ionicons name="add-circle-outline" size={20} color={colors.primary} />
+                      </TouchableOpacity>
+                    </>
+                  )}
                   <TouchableOpacity
                     onPress={() => setHowToExercise(se.exercise as Exercise)}
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -742,7 +811,7 @@ export default function SessionDetailScreen() {
               </TouchableOpacity>
             </View>
             <ScrollView showsVerticalScrollIndicator={false}>
-              <ExerciseAnimation exerciseId={howToExercise.id} category={howToExercise.categoryName} width={380} height={210} />
+              <ExerciseAnimation exerciseId={howToExercise.id} category={howToExercise.category} width={380} height={210} />
               <View style={s.howToBody}>
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 14 }}>
                   <View style={[s.howToBadge, { backgroundColor: `${colors.primary}20` }]}>
@@ -791,6 +860,10 @@ function makeStyles(colors: ReturnType<typeof import("@/hooks/useColors").useCol
     sessionName: { fontSize: 24, fontFamily: "Inter_700Bold", color: colors.foreground, textTransform: "uppercase", letterSpacing: -0.5 },
     elapsedText: { fontSize: 16, fontFamily: "Inter_700Bold", color: colors.primary, letterSpacing: -0.5, fontVariant: ["tabular-nums"] },
     completedLabel: { fontSize: 11, fontFamily: "Inter_700Bold", color: "#4ade80", letterSpacing: 2 },
+    repeatBtn: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 16, paddingVertical: 10, borderRadius: colors.radius, borderWidth: 1, borderColor: `${colors.primary}40`, backgroundColor: `${colors.primary}10` },
+    repeatBtnText: { fontFamily: "Inter_700Bold", fontSize: 13, color: colors.primary, letterSpacing: 1.5 },
+    deleteBtnRow: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 16, paddingVertical: 10, borderRadius: colors.radius, borderWidth: 1, borderColor: "rgba(239,68,68,0.3)", backgroundColor: "rgba(239,68,68,0.08)" },
+    deleteBtnRowText: { fontFamily: "Inter_700Bold", fontSize: 13, color: colors.destructive ?? "#ef4444", letterSpacing: 1.5 },
     badgeRow: { flexDirection: "row", flexWrap: "wrap", gap: 4, marginTop: 6 },
     badge: { backgroundColor: colors.secondary, borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2 },
     badgeText: { fontSize: 10, fontFamily: "Inter_700Bold", color: colors.mutedForeground, textTransform: "uppercase", letterSpacing: 0.8 },

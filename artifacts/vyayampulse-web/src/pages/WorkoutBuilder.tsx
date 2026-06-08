@@ -30,6 +30,7 @@ export default function WorkoutBuilder() {
   const [name, setName] = useState("");
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [starting, setStarting] = useState(false);
+  const [exerciseSearch, setExerciseSearch] = useState("");
 
   useEffect(() => {
     if (workout) setName(workout.name);
@@ -164,12 +165,26 @@ export default function WorkoutBuilder() {
               Add Exercise
             </Button>
           </DialogTrigger>
-          <DialogContent className="bg-card border-card-border sm:max-w-md max-h-[80vh] overflow-y-auto">
-            <DialogHeader>
+          <DialogContent className="bg-card border-card-border sm:max-w-md max-h-[80vh] overflow-hidden flex flex-col">
+            <DialogHeader className="shrink-0">
               <DialogTitle className="uppercase font-black tracking-tight">Select Exercise</DialogTitle>
             </DialogHeader>
-            <div className="space-y-2 mt-4">
-              {allExercises?.map(ex => {
+            <div className="relative shrink-0 mt-3">
+              <Plus className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground rotate-45" />
+              <Input
+                placeholder="Search exercises..."
+                className="pl-9 h-10 bg-muted/20 border-card-border"
+                value={exerciseSearch}
+                onChange={e => setExerciseSearch(e.target.value)}
+                autoFocus
+              />
+            </div>
+            <div className="space-y-2 mt-3 overflow-y-auto flex-1">
+              {(allExercises ?? []).filter(ex =>
+                !exerciseSearch ||
+                ex.name.toLowerCase().includes(exerciseSearch.toLowerCase()) ||
+                (ex.categoryName ?? "").toLowerCase().includes(exerciseSearch.toLowerCase())
+              ).map(ex => {
                 const alreadyAdded = addedExerciseIds.has(ex.id);
                 return (
                   <div

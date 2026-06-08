@@ -16,6 +16,23 @@ from pydantic import BaseModel
 
 from database import init_db, get_db, row_to_dict, rows_to_list
 from exercises_data import get_all_exercises, get_exercise_by_id, search_exercises, CATEGORIES, CATEGORY_MAP
+
+CATEGORY_TO_MUSCLES = {
+    "chest": ["Pectoralis Major", "Anterior Deltoid", "Triceps"],
+    "back": ["Latissimus Dorsi", "Rhomboids", "Biceps Brachii"],
+    "legs": ["Quadriceps", "Hamstrings", "Glutes", "Calves"],
+    "shoulders": ["Deltoids", "Trapezius", "Rotator Cuff"],
+    "biceps": ["Biceps Brachii", "Brachialis"],
+    "triceps": ["Triceps Brachii", "Anconeus"],
+    "forearms": ["Brachioradialis", "Wrist Flexors", "Wrist Extensors"],
+    "core": ["Rectus Abdominis", "Obliques", "Transverse Abdominis"],
+    "abs": ["Rectus Abdominis", "Obliques"],
+    "glutes": ["Gluteus Maximus", "Gluteus Medius", "Hip Flexors"],
+    "cardio": ["Cardiovascular System", "Full Body"],
+    "running": ["Cardiovascular System", "Quadriceps", "Calves"],
+    "flexibility": ["Full Body Flexibility"],
+    "yoga": ["Core", "Full Body Flexibility"],
+}
 from auth import (
     SESSION_COOKIE_NAME, GUEST_COOKIE_NAME,
     create_session, get_session, delete_session,
@@ -347,7 +364,7 @@ def _custom_exercise_to_response(row: dict) -> dict:
         "name": row["name"],
         "category": row["category"],
         "categoryName": CATEGORY_MAP.get(row["category"], row["category"].title()),
-        "muscleGroups": [],
+        "muscleGroups": CATEGORY_TO_MUSCLES.get(row["category"], [CATEGORY_MAP.get(row["category"], row["category"].title())]),
         "equipment": row["equipment"] or "",
         "description": row["description"] or "",
         "defaultSets": row["default_sets"],
@@ -390,12 +407,35 @@ def _get_custom_exercise_by_id(exercise_id: str) -> Optional[dict]:
         conn.close()
 
 
+def _get_owner_id(user, guest_id: Optional[str]) -> Optional[str]:
+    if user:
+        return user["id"]
+    return guest_id
+
+
+def _get_favorites_set(owner_id: Optional[str]) -> set:
+    if not owner_id:
+        return set()
+    conn = get_db()
+    try:
+        rows = conn.execute(
+            "SELECT exercise_id FROM exercise_favorites WHERE owner_id = ?",
+            (owner_id,)
+        ).fetchall()
+        return {r["exercise_id"] for r in rows}
+    finally:
+        conn.close()
+
+
 @app.get("/exercises")
 async def list_exercises(request: Request, category: Optional[str] = None, search: Optional[str] = None):
     user = get_current_user(request)
+    guest_id = get_guest_id(request)
+    owner_id = _get_owner_id(user, guest_id)
+    favorites = _get_favorites_set(owner_id)
     static = search_exercises(category=category, search=search)
     custom = _get_custom_exercises(category=category, search=search, user_id=user["id"] if user else None)
-    return custom + static
+    return [{**ex, "isFavorite": ex["id"] in favorites} for ex in (custom + static)]
 
 
 @app.get("/exercises/categories")
@@ -499,11 +539,61 @@ async def delete_exercise(exercise_id: str, request: Request):
 
 
 @app.get("/exercises/{exercise_id}")
-async def get_exercise(exercise_id: str):
+async def get_exercise(exercise_id: str, request: Request):
+    user = get_current_user(request)
+    guest_id = get_guest_id(request)
+    owner_id = _get_owner_id(user, guest_id)
+    favorites = _get_favorites_set(owner_id)
     ex = get_exercise_by_id(exercise_id) or _get_custom_exercise_by_id(exercise_id)
     if not ex:
         raise HTTPException(status_code=404, detail="Exercise not found")
-    return ex
+    return {**ex, "isFavorite": ex["id"] in favorites}
+
+
+@app.post("/exercises/{exercise_id}/favorite", status_code=201)
+async def favorite_exercise(exercise_id: str, request: Request, response: Response):
+    user = get_current_user(request)
+    guest_id = get_guest_id(request)
+    if not user and not guest_id:
+        guest_id = create_guest_id()
+        response.set_cookie(GUEST_COOKIE_NAME, guest_id, httponly=True, samesite="lax", max_age=30 * 24 * 3600)
+    owner_id = _get_owner_id(user, guest_id)
+    ex = get_exercise_by_id(exercise_id) or _get_custom_exercise_by_id(exercise_id)
+    if not ex:
+        raise HTTPException(status_code=404, detail="Exercise not found")
+    if owner_id:
+        conn = get_db()
+        try:
+            fav_id = str(uuid.uuid4())
+            conn.execute(
+                "INSERT OR IGNORE INTO exercise_favorites (id, owner_id, exercise_id) VALUES (?, ?, ?)",
+                (fav_id, owner_id, exercise_id)
+            )
+            conn.commit()
+        finally:
+            conn.close()
+    return {**ex, "isFavorite": True}
+
+
+@app.delete("/exercises/{exercise_id}/favorite")
+async def unfavorite_exercise(exercise_id: str, request: Request):
+    user = get_current_user(request)
+    guest_id = get_guest_id(request)
+    owner_id = _get_owner_id(user, guest_id)
+    ex = get_exercise_by_id(exercise_id) or _get_custom_exercise_by_id(exercise_id)
+    if not ex:
+        raise HTTPException(status_code=404, detail="Exercise not found")
+    if owner_id:
+        conn = get_db()
+        try:
+            conn.execute(
+                "DELETE FROM exercise_favorites WHERE owner_id = ? AND exercise_id = ?",
+                (owner_id, exercise_id)
+            )
+            conn.commit()
+        finally:
+            conn.close()
+    return {**ex, "isFavorite": False}
 
 
 # --- WORKOUTS ---

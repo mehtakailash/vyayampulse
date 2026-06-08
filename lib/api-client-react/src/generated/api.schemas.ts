@@ -109,6 +109,7 @@ export interface Exercise {
   isCompound: boolean;
   imageUrl?: string | null;
   isCustom?: boolean | null;
+  isFavorite?: boolean | null;
 }
 
 export interface WorkoutExercise {
@@ -214,6 +215,10 @@ export interface CreateSessionBody {
 export interface UpdateSessionBody {
   completedAt?: string | null;
   notes?: string | null;
+}
+
+export interface UpdatePlannedSetsBody {
+  plannedSets: number;
 }
 
 export interface AddExerciseToSessionBody {
