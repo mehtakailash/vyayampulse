@@ -64,6 +64,26 @@ export interface ExerciseCategory {
   color: string;
 }
 
+export type UpdateExerciseBodyDifficulty = typeof UpdateExerciseBodyDifficulty[keyof typeof UpdateExerciseBodyDifficulty];
+
+
+export const UpdateExerciseBodyDifficulty = {
+  beginner: 'beginner',
+  intermediate: 'intermediate',
+  advanced: 'advanced',
+} as const;
+
+export interface UpdateExerciseBody {
+  name?: string;
+  category?: string;
+  equipment?: string;
+  defaultSets?: number;
+  defaultReps?: number;
+  defaultRestSeconds?: number;
+  difficulty?: UpdateExerciseBodyDifficulty;
+  isCompound?: boolean;
+}
+
 export type ExerciseDifficulty = typeof ExerciseDifficulty[keyof typeof ExerciseDifficulty];
 
 
@@ -88,6 +108,7 @@ export interface Exercise {
   difficulty: ExerciseDifficulty;
   isCompound: boolean;
   imageUrl?: string | null;
+  isCustom?: boolean | null;
 }
 
 export interface WorkoutExercise {

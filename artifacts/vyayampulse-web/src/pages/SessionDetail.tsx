@@ -1,4 +1,5 @@
-import { useGetSession, useUpdateSession, useLogSet, useUpdateRestTime, useGetAiRestSuggestion, useAddExerciseToSession, useRemoveExerciseFromSession, getGetSessionQueryKey, getListSessionsQueryKey, useListExercises, useDeleteSession, useListSessions, useListExerciseCategories, useCreateExercise, getListExercisesQueryKey } from "@workspace/api-client-react";
+import { useGetSession, useUpdateSession, useLogSet, useUpdateRestTime, useGetAiRestSuggestion, useAddExerciseToSession, useRemoveExerciseFromSession, getGetSessionQueryKey, getListSessionsQueryKey, useListExercises, useDeleteSession, useListSessions, useListExerciseCategories, useCreateExercise, useUpdateExercise, useDeleteExercise, getListExercisesQueryKey } from "@workspace/api-client-react";
+import type { Exercise } from "@workspace/api-client-react";
 import { Badge } from "@/components/ui/badge";
 import { useParams, Link, useLocation } from "wouter";
 import { ArrowLeft, Check, Plus, Trash2, Timer, Sparkles, Minus, Loader2, X, ChevronDown, ChevronUp, History, Dumbbell, CopyPlus, PenLine, ToggleLeft, ToggleRight } from "lucide-react";
@@ -50,11 +51,34 @@ export default function SessionDetail() {
   const [expandedPastSession, setExpandedPastSession] = useState<string | null>(null);
   const [librarySearch, setLibrarySearch] = useState("");
   const [newEx, setNewEx] = useState({ name: "", category: "chest", equipment: "", defaultSets: "3", defaultReps: "10", defaultRestSeconds: "60", difficulty: "beginner" as "beginner" | "intermediate" | "advanced", isCompound: false });
+  const [editingExercise, setEditingExercise] = useState<Exercise | null>(null);
 
   const { data: allExercises } = useListExercises();
   const { data: allSessions } = useListSessions();
   const { data: categories } = useListExerciseCategories();
   const createExercise = useCreateExercise();
+  const updateExerciseMutation = useUpdateExercise();
+  const deleteExerciseMutation = useDeleteExercise();
+
+  const startEditExercise = (ex: Exercise) => {
+    setEditingExercise(ex);
+    setNewEx({
+      name: ex.name,
+      category: ex.category,
+      equipment: ex.equipment ?? "",
+      defaultSets: String(ex.defaultSets),
+      defaultReps: String(ex.defaultReps),
+      defaultRestSeconds: String(ex.defaultRestSeconds),
+      difficulty: (ex.difficulty as "beginner" | "intermediate" | "advanced") ?? "beginner",
+      isCompound: ex.isCompound ?? false,
+    });
+    setAddTab("create");
+  };
+
+  const cancelEdit = () => {
+    setEditingExercise(null);
+    setNewEx({ name: "", category: "chest", equipment: "", defaultSets: "3", defaultReps: "10", defaultRestSeconds: "60", difficulty: "beginner", isCompound: false });
+  };
 
   useEffect(() => {
     if (restRemaining > 0) {
@@ -523,6 +547,7 @@ export default function SessionDetail() {
               setAddTab("library");
               setExpandedPastSession(null);
               setLibrarySearch("");
+              cancelEdit();
             }
           }}>
             <DialogTrigger asChild>
@@ -591,19 +616,36 @@ export default function SessionDetail() {
                       return (
                         <div
                           key={ex.id}
-                          className={`flex justify-between items-center p-3 rounded-lg transition-colors ${alreadyAdded ? "bg-muted/10 opacity-50 cursor-not-allowed" : "bg-muted/20 hover:bg-muted/40 cursor-pointer"}`}
-                          onClick={() => {
-                            if (!alreadyAdded) handleAddExercise(ex.id, ex.defaultSets, ex.defaultReps, ex.defaultRestSeconds);
-                          }}
+                          className={`flex justify-between items-center p-3 rounded-lg transition-colors ${alreadyAdded ? "bg-muted/10 opacity-50" : "bg-muted/20 hover:bg-muted/40"}`}
                           data-testid={`item-exercise-${ex.id}`}
                         >
-                          <div>
-                            <div className="font-bold uppercase">{ex.name}</div>
+                          <div className="flex-1 min-w-0 cursor-pointer" onClick={() => { if (!alreadyAdded) handleAddExercise(ex.id, ex.defaultSets, ex.defaultReps, ex.defaultRestSeconds); }}>
+                            <div className="font-bold uppercase flex items-center gap-2 flex-wrap">
+                              {ex.name}
+                              {ex.isCustom && <span className="text-[10px] font-black uppercase tracking-widest text-primary border border-primary/40 px-1.5 py-0.5 rounded bg-primary/10">Custom</span>}
+                            </div>
                             <div className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{ex.categoryName}</div>
                           </div>
-                          {alreadyAdded
-                            ? <span className="text-xs text-muted-foreground font-bold">Added</span>
-                            : <Plus className="w-5 h-5 text-primary" />}
+                          <div className="flex items-center gap-1 shrink-0 ml-2">
+                            {ex.isCustom && (
+                              <>
+                                <button className="p-1.5 rounded hover:bg-muted/40 text-muted-foreground hover:text-foreground transition-colors" title="Edit" onClick={(e) => { e.stopPropagation(); startEditExercise(ex); }}>
+                                  <PenLine className="w-3.5 h-3.5" />
+                                </button>
+                                <button className="p-1.5 rounded hover:bg-destructive/20 text-muted-foreground hover:text-destructive transition-colors" title="Delete" onClick={async (e) => {
+                                  e.stopPropagation();
+                                  if (!confirm(`Delete "${ex.name}"? This cannot be undone.`)) return;
+                                  await deleteExerciseMutation.mutateAsync({ id: ex.id });
+                                  await queryClient.invalidateQueries({ queryKey: getListExercisesQueryKey() });
+                                }}>
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </>
+                            )}
+                            {alreadyAdded
+                              ? <span className="text-xs text-muted-foreground font-bold">Added</span>
+                              : <button className="p-1.5 rounded hover:bg-primary/20 text-primary transition-colors" onClick={() => { if (!alreadyAdded) handleAddExercise(ex.id, ex.defaultSets, ex.defaultReps, ex.defaultRestSeconds); }}><Plus className="w-4 h-4" /></button>}
+                          </div>
                         </div>
                       );
                     })}
@@ -613,6 +655,13 @@ export default function SessionDetail() {
                 {/* ── Create tab ── */}
                 {addTab === "create" && (
                   <div className="space-y-4">
+                    {/* Edit mode banner */}
+                    {editingExercise && (
+                      <div className="flex items-center justify-between bg-primary/10 border border-primary/30 rounded-lg px-3 py-2">
+                        <span className="text-xs font-black uppercase tracking-widest text-primary">Editing: {editingExercise.name}</span>
+                        <button className="text-xs text-muted-foreground hover:text-foreground font-bold uppercase tracking-wider" onClick={cancelEdit}>Cancel</button>
+                      </div>
+                    )}
                     {/* Name */}
                     <div className="space-y-1.5">
                       <label className="text-xs font-black uppercase tracking-widest text-muted-foreground">Exercise Name *</label>
@@ -696,29 +745,37 @@ export default function SessionDetail() {
                     {/* Submit */}
                     <Button
                       className="w-full h-12 font-black uppercase tracking-widest"
-                      disabled={!newEx.name.trim() || createExercise.isPending}
+                      disabled={!newEx.name.trim() || createExercise.isPending || updateExerciseMutation.isPending}
                       onClick={async () => {
+                        const payload = {
+                          name: newEx.name.trim(),
+                          category: newEx.category,
+                          equipment: newEx.equipment || undefined,
+                          defaultSets: parseInt(newEx.defaultSets) || 3,
+                          defaultReps: parseInt(newEx.defaultReps) || 10,
+                          defaultRestSeconds: parseInt(newEx.defaultRestSeconds) || 60,
+                          difficulty: newEx.difficulty,
+                          isCompound: newEx.isCompound,
+                        };
                         try {
-                          const created = await createExercise.mutateAsync({ data: {
-                            name: newEx.name.trim(),
-                            category: newEx.category,
-                            equipment: newEx.equipment || undefined,
-                            defaultSets: parseInt(newEx.defaultSets) || 3,
-                            defaultReps: parseInt(newEx.defaultReps) || 10,
-                            defaultRestSeconds: parseInt(newEx.defaultRestSeconds) || 60,
-                            difficulty: newEx.difficulty,
-                            isCompound: newEx.isCompound,
-                          }});
-                          await queryClient.invalidateQueries({ queryKey: getListExercisesQueryKey() });
-                          handleAddExercise(created.id, created.defaultSets, created.defaultReps, created.defaultRestSeconds);
-                          setNewEx({ name: "", category: "chest", equipment: "", defaultSets: "3", defaultReps: "10", defaultRestSeconds: "60", difficulty: "beginner", isCompound: false });
-                          setAddTab("library");
+                          if (editingExercise) {
+                            await updateExerciseMutation.mutateAsync({ id: editingExercise.id, data: payload });
+                            await queryClient.invalidateQueries({ queryKey: getListExercisesQueryKey() });
+                            cancelEdit();
+                            setAddTab("library");
+                          } else {
+                            const created = await createExercise.mutateAsync({ data: payload });
+                            await queryClient.invalidateQueries({ queryKey: getListExercisesQueryKey() });
+                            handleAddExercise(created.id, created.defaultSets, created.defaultReps, created.defaultRestSeconds);
+                            setNewEx({ name: "", category: "chest", equipment: "", defaultSets: "3", defaultReps: "10", defaultRestSeconds: "60", difficulty: "beginner", isCompound: false });
+                            setAddTab("library");
+                          }
                         } catch {
                           // error handled silently; user can retry
                         }
                       }}
                     >
-                      {createExercise.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Create & Add to Session"}
+                      {(createExercise.isPending || updateExerciseMutation.isPending) ? <Loader2 className="w-4 h-4 animate-spin" /> : editingExercise ? "Save Changes" : "Create & Add to Session"}
                     </Button>
                   </div>
                 )}

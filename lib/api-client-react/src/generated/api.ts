@@ -40,6 +40,7 @@ import type {
   ListSessionsParams,
   LogSetBody,
   SuccessResponse,
+  UpdateExerciseBody,
   UpdateProfileRequest,
   UpdateRestTimeBody,
   UpdateSessionBody,
@@ -670,6 +671,148 @@ export function useGetExercise<TData = Awaited<ReturnType<typeof getExercise>>, 
 
 
 
+
+export const getUpdateExerciseUrl = (id: string,) => {
+
+
+
+
+  return `/api/exercises/${id}`
+}
+
+/**
+ * @summary Update a custom exercise
+ */
+export const updateExercise = async (id: string,
+    updateExerciseBody: UpdateExerciseBody, options?: RequestInit): Promise<Exercise> => {
+
+  return customFetch<Exercise>(getUpdateExerciseUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      updateExerciseBody,)
+  }
+);}
+
+
+
+
+export const getUpdateExerciseMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateExercise>>, TError,{id: string;data: BodyType<UpdateExerciseBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateExercise>>, TError,{id: string;data: BodyType<UpdateExerciseBody>}, TContext> => {
+
+const mutationKey = ['updateExercise'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateExercise>>, {id: string;data: BodyType<UpdateExerciseBody>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateExercise(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateExerciseMutationResult = NonNullable<Awaited<ReturnType<typeof updateExercise>>>
+    export type UpdateExerciseMutationBody = BodyType<UpdateExerciseBody>
+    export type UpdateExerciseMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Update a custom exercise
+ */
+export const useUpdateExercise = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateExercise>>, TError,{id: string;data: BodyType<UpdateExerciseBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateExercise>>,
+        TError,
+        {id: string;data: BodyType<UpdateExerciseBody>},
+        TContext
+      > => {
+      return useMutation(getUpdateExerciseMutationOptions(options));
+    }
+
+export const getDeleteExerciseUrl = (id: string,) => {
+
+
+
+
+  return `/api/exercises/${id}`
+}
+
+/**
+ * @summary Delete a custom exercise
+ */
+export const deleteExercise = async (id: string, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getDeleteExerciseUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDeleteExerciseMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteExercise>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteExercise>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['deleteExercise'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteExercise>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteExercise(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteExerciseMutationResult = NonNullable<Awaited<ReturnType<typeof deleteExercise>>>
+
+    export type DeleteExerciseMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Delete a custom exercise
+ */
+export const useDeleteExercise = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteExercise>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteExercise>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+      return useMutation(getDeleteExerciseMutationOptions(options));
+    }
 
 export const getListWorkoutsUrl = () => {
 

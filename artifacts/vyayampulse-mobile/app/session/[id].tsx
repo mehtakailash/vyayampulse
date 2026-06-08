@@ -11,9 +11,11 @@ import {
   useGetSession, useUpdateSession, useLogSet, useGetAiRestSuggestion,
   useAddExerciseToSession, useRemoveExerciseFromSession, useDeleteSession,
   useListExercises, useListSessions, useListExerciseCategories, useCreateExercise,
+  useUpdateExercise, useDeleteExercise,
   getGetSessionQueryKey, getListSessionsQueryKey, getListExercisesQueryKey,
   addExerciseToSession,
 } from "@workspace/api-client-react";
+import type { Exercise } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { useColors } from "@/hooks/useColors";
@@ -38,6 +40,30 @@ export default function SessionDetailScreen() {
   const { data: allSessions } = useListSessions();
   const { data: categories } = useListExerciseCategories();
   const createExercise = useCreateExercise();
+  const updateExerciseMutation = useUpdateExercise();
+  const deleteExerciseMutation = useDeleteExercise();
+
+  const [editingExercise, setEditingExercise] = useState<Exercise | null>(null);
+
+  const startEditExercise = (ex: Exercise) => {
+    setEditingExercise(ex);
+    setNewEx({
+      name: ex.name,
+      category: ex.category,
+      equipment: ex.equipment ?? "",
+      defaultSets: String(ex.defaultSets),
+      defaultReps: String(ex.defaultReps),
+      defaultRestSeconds: String(ex.defaultRestSeconds),
+      difficulty: (ex.difficulty as "beginner" | "intermediate" | "advanced") ?? "beginner",
+      isCompound: ex.isCompound ?? false,
+    });
+    setAddTab("create");
+  };
+
+  const cancelEdit = () => {
+    setEditingExercise(null);
+    setNewEx({ name: "", category: "chest", equipment: "", defaultSets: "3", defaultReps: "10", defaultRestSeconds: "60", difficulty: "beginner", isCompound: false });
+  };
 
   const [restRemaining, setRestRemaining] = useState(0);
   const [aiSuggestion, setAiSuggestion] = useState<string | null>(null);
@@ -372,19 +398,38 @@ export default function SessionDetailScreen() {
               renderItem={({ item }) => {
                 const alreadyAdded = addedIds.has(item.id);
                 return (
-                  <TouchableOpacity
-                    style={[s.exItem, alreadyAdded && s.exItemDone]}
-                    onPress={() => !alreadyAdded && handleAddFromLibrary(item.id, item.defaultSets, item.defaultReps, item.defaultRestSeconds)}
-                    disabled={alreadyAdded}
-                  >
-                    <View style={{ flex: 1 }}>
-                      <Text style={s.exItemName}>{item.name}</Text>
+                  <View style={[s.exItem, alreadyAdded && s.exItemDone]}>
+                    <TouchableOpacity style={{ flex: 1 }} onPress={() => !alreadyAdded && handleAddFromLibrary(item.id, item.defaultSets, item.defaultReps, item.defaultRestSeconds)} disabled={alreadyAdded}>
+                      <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
+                        <Text style={s.exItemName}>{item.name}</Text>
+                        {item.isCustom && (
+                          <View style={s.customBadge}><Text style={s.customBadgeText}>Custom</Text></View>
+                        )}
+                      </View>
                       <Text style={s.exItemMeta}>{item.categoryName}</Text>
+                    </TouchableOpacity>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                      {item.isCustom && (
+                        <>
+                          <TouchableOpacity style={s.iconBtn} onPress={() => startEditExercise(item)}>
+                            <Ionicons name="pencil-outline" size={16} color={colors.mutedForeground} />
+                          </TouchableOpacity>
+                          <TouchableOpacity style={s.iconBtn} onPress={() => Alert.alert("Delete Exercise", `Delete "${item.name}"? This cannot be undone.`, [
+                            { text: "Cancel", style: "cancel" },
+                            { text: "Delete", style: "destructive", onPress: async () => {
+                              await deleteExerciseMutation.mutateAsync({ id: item.id });
+                              queryClient.invalidateQueries({ queryKey: getListExercisesQueryKey() });
+                            }},
+                          ])}>
+                            <Ionicons name="trash-outline" size={16} color={colors.mutedForeground} />
+                          </TouchableOpacity>
+                        </>
+                      )}
+                      {alreadyAdded
+                        ? <Ionicons name="checkmark-circle" size={20} color={colors.primary} />
+                        : <Ionicons name="add-circle-outline" size={20} color={colors.mutedForeground} />}
                     </View>
-                    {alreadyAdded
-                      ? <Ionicons name="checkmark-circle" size={20} color={colors.primary} />
-                      : <Ionicons name="add-circle-outline" size={20} color={colors.mutedForeground} />}
-                  </TouchableOpacity>
+                  </View>
                 );
               }}
             />
@@ -393,6 +438,13 @@ export default function SessionDetailScreen() {
 
           {addTab === "create" && (
             <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 60 }}>
+              {/* Edit mode banner */}
+              {editingExercise && (
+                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", backgroundColor: colors.primary + "1A", borderWidth: 1, borderColor: colors.primary + "4D", borderRadius: colors.radius, paddingHorizontal: 12, paddingVertical: 8, marginBottom: 16 }}>
+                  <Text style={{ fontFamily: "Inter_700Bold", fontSize: 11, color: colors.primary, textTransform: "uppercase", letterSpacing: 1, flex: 1 }} numberOfLines={1}>Editing: {editingExercise.name}</Text>
+                  <TouchableOpacity onPress={cancelEdit}><Text style={{ fontFamily: "Inter_700Bold", fontSize: 11, color: colors.mutedForeground, textTransform: "uppercase", letterSpacing: 1 }}>Cancel</Text></TouchableOpacity>
+                </View>
+              )}
               {/* Name */}
               <Text style={s.formLabel}>EXERCISE NAME *</Text>
               <TextInput
@@ -474,32 +526,41 @@ export default function SessionDetailScreen() {
 
               {/* Save */}
               <TouchableOpacity
-                style={[s.saveBtn, (!newEx.name.trim() || createExercise.isPending) && s.saveBtnDisabled]}
-                disabled={!newEx.name.trim() || createExercise.isPending}
+                style={[s.saveBtn, (!newEx.name.trim() || createExercise.isPending || updateExerciseMutation.isPending) && s.saveBtnDisabled]}
+                disabled={!newEx.name.trim() || createExercise.isPending || updateExerciseMutation.isPending}
                 onPress={async () => {
+                  const payload = {
+                    name: newEx.name.trim(),
+                    category: newEx.category,
+                    equipment: newEx.equipment || undefined,
+                    defaultSets: parseInt(newEx.defaultSets) || 3,
+                    defaultReps: parseInt(newEx.defaultReps) || 10,
+                    defaultRestSeconds: parseInt(newEx.defaultRestSeconds) || 60,
+                    difficulty: newEx.difficulty,
+                    isCompound: newEx.isCompound,
+                  };
                   try {
-                    const created = await createExercise.mutateAsync({ data: {
-                      name: newEx.name.trim(),
-                      category: newEx.category,
-                      equipment: newEx.equipment || undefined,
-                      defaultSets: parseInt(newEx.defaultSets) || 3,
-                      defaultReps: parseInt(newEx.defaultReps) || 10,
-                      defaultRestSeconds: parseInt(newEx.defaultRestSeconds) || 60,
-                      difficulty: newEx.difficulty,
-                      isCompound: newEx.isCompound,
-                    }});
-                    await queryClient.invalidateQueries({ queryKey: getListExercisesQueryKey() });
-                    await handleAddFromLibrary(created.id, created.defaultSets, created.defaultReps, created.defaultRestSeconds);
-                    setNewEx({ name: "", category: "chest", equipment: "", defaultSets: "3", defaultReps: "10", defaultRestSeconds: "60", difficulty: "beginner", isCompound: false });
-                    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                    if (editingExercise) {
+                      await updateExerciseMutation.mutateAsync({ id: editingExercise.id, data: payload });
+                      await queryClient.invalidateQueries({ queryKey: getListExercisesQueryKey() });
+                      cancelEdit();
+                      setAddTab("library");
+                      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                    } else {
+                      const created = await createExercise.mutateAsync({ data: payload });
+                      await queryClient.invalidateQueries({ queryKey: getListExercisesQueryKey() });
+                      await handleAddFromLibrary(created.id, created.defaultSets, created.defaultReps, created.defaultRestSeconds);
+                      setNewEx({ name: "", category: "chest", equipment: "", defaultSets: "3", defaultReps: "10", defaultRestSeconds: "60", difficulty: "beginner", isCompound: false });
+                      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                    }
                   } catch {
-                    Alert.alert("Error", "Failed to create exercise. Please try again.");
+                    Alert.alert("Error", editingExercise ? "Failed to save changes." : "Failed to create exercise. Please try again.");
                   }
                 }}
               >
-                {createExercise.isPending
+                {(createExercise.isPending || updateExerciseMutation.isPending)
                   ? <ActivityIndicator color={colors.primaryForeground} size="small" />
-                  : <Text style={s.saveBtnText}>CREATE & ADD TO SESSION</Text>}
+                  : <Text style={s.saveBtnText}>{editingExercise ? "SAVE CHANGES" : "CREATE & ADD TO SESSION"}</Text>}
               </TouchableOpacity>
             </ScrollView>
           )}
@@ -620,6 +681,9 @@ function makeStyles(colors: ReturnType<typeof import("@/hooks/useColors").useCol
     exItemDone: { opacity: 0.45 },
     exItemName: { fontFamily: "Inter_700Bold", fontSize: 14, color: colors.foreground, textTransform: "uppercase" },
     exItemMeta: { fontFamily: "Inter_400Regular", fontSize: 12, color: colors.mutedForeground, marginTop: 2 },
+    customBadge: { backgroundColor: colors.primary + "1A", borderWidth: 1, borderColor: colors.primary + "66", borderRadius: 4, paddingHorizontal: 5, paddingVertical: 2 },
+    customBadgeText: { fontFamily: "Inter_700Bold", fontSize: 9, color: colors.primary, textTransform: "uppercase", letterSpacing: 0.5 },
+    iconBtn: { padding: 6, borderRadius: 6 },
     emptyCenter: { alignItems: "center", paddingTop: 60, gap: 12 },
     emptyText: { fontFamily: "Inter_500Medium", fontSize: 14, color: colors.mutedForeground },
     pastCard: { backgroundColor: colors.card, borderRadius: colors.radius, borderWidth: 1, borderColor: colors.border, overflow: "hidden" },

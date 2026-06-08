@@ -426,6 +426,67 @@ async def create_exercise(body: CreateExerciseBody, request: Request):
         conn.close()
 
 
+class UpdateExerciseBody(BaseModel):
+    name: Optional[str] = None
+    category: Optional[str] = None
+    equipment: Optional[str] = None
+    defaultSets: Optional[int] = None
+    defaultReps: Optional[int] = None
+    defaultRestSeconds: Optional[int] = None
+    difficulty: Optional[str] = None
+    isCompound: Optional[bool] = None
+
+
+@app.put("/exercises/{exercise_id}", status_code=200)
+async def update_exercise(exercise_id: str, body: UpdateExerciseBody, request: Request):
+    conn = get_db()
+    try:
+        row = conn.execute("SELECT * FROM custom_exercises WHERE id = ?", (exercise_id,)).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Exercise not found or not editable")
+        updates = {}
+        if body.name is not None:
+            updates["name"] = body.name.strip()
+        if body.category is not None:
+            updates["category"] = body.category
+        if body.equipment is not None:
+            updates["equipment"] = body.equipment
+        if body.defaultSets is not None:
+            updates["default_sets"] = body.defaultSets
+        if body.defaultReps is not None:
+            updates["default_reps"] = body.defaultReps
+        if body.defaultRestSeconds is not None:
+            updates["default_rest_seconds"] = body.defaultRestSeconds
+        if body.difficulty is not None:
+            updates["difficulty"] = body.difficulty
+        if body.isCompound is not None:
+            updates["is_compound"] = 1 if body.isCompound else 0
+        if updates:
+            set_clause = ", ".join(f"{k} = ?" for k in updates)
+            conn.execute(
+                f"UPDATE custom_exercises SET {set_clause} WHERE id = ?",
+                (*updates.values(), exercise_id),
+            )
+            conn.commit()
+        row = conn.execute("SELECT * FROM custom_exercises WHERE id = ?", (exercise_id,)).fetchone()
+        return _custom_exercise_to_response(row_to_dict(row))
+    finally:
+        conn.close()
+
+
+@app.delete("/exercises/{exercise_id}", status_code=204)
+async def delete_exercise(exercise_id: str, request: Request):
+    conn = get_db()
+    try:
+        row = conn.execute("SELECT * FROM custom_exercises WHERE id = ?", (exercise_id,)).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Exercise not found or not deletable")
+        conn.execute("DELETE FROM custom_exercises WHERE id = ?", (exercise_id,))
+        conn.commit()
+    finally:
+        conn.close()
+
+
 @app.get("/exercises/{exercise_id}")
 async def get_exercise(exercise_id: str):
     ex = get_exercise_by_id(exercise_id) or _get_custom_exercise_by_id(exercise_id)
