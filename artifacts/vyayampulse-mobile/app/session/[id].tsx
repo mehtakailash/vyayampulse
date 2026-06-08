@@ -16,7 +16,7 @@ import {
   getGetSessionQueryKey, getListSessionsQueryKey, getListExercisesQueryKey,
   addExerciseToSession,
 } from "@workspace/api-client-react";
-import type { Exercise } from "@workspace/api-client-react";
+import type { Exercise, WorkoutSession, SetLog } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { useColors } from "@/hooks/useColors";
@@ -70,7 +70,6 @@ export default function SessionDetailScreen() {
 
   const [restRemaining, setRestRemaining] = useState(0);
   const [elapsed, setElapsed] = useState(0);
-  const [optimisticLogged, setOptimisticLogged] = useState<Set<string>>(new Set());
   const [aiSuggestion, setAiSuggestion] = useState<string | null>(null);
   const [openExerciseId, setOpenExerciseId] = useState<string | null>(null);
   const [addModalOpen, setAddModalOpen] = useState(false);
@@ -156,15 +155,30 @@ export default function SessionDetailScreen() {
     const weightKg = isRunExercise ? rawWeight : toKg(rawWeight);
     if (reps <= 0) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    const optKey = `${exerciseId}-${setNumber}`;
-    // Optimistic: mark green immediately
-    setOptimisticLogged(s => new Set(s).add(optKey));
+    // Snapshot for rollback
+    const snapshot = queryClient.getQueryData<WorkoutSession>(getGetSessionQueryKey(id!));
+    // Write directly into the cache — instant UI update
+    queryClient.setQueryData<WorkoutSession>(getGetSessionQueryKey(id!), (old) => {
+      if (!old) return old;
+      return {
+        ...old,
+        exercises: old.exercises.map(ex => {
+          if (ex.exerciseId !== exerciseId) return ex;
+          const newSet: SetLog = { setNumber, reps, weightKg: weightKg || null, restSeconds: defaultRest, completedAt: new Date().toISOString() };
+          const existsIdx = ex.sets.findIndex(s => s.setNumber === setNumber);
+          const newSets = existsIdx >= 0
+            ? ex.sets.map(s => s.setNumber === setNumber ? newSet : s)
+            : [...ex.sets, newSet].sort((a, b) => a.setNumber - b.setNumber);
+          return { ...ex, sets: newSets };
+        }),
+      };
+    });
     logSetMutation.mutate(
       { id: id!, exerciseId, data: { setNumber, reps, weightKg: weightKg || undefined, restSeconds: defaultRest } },
       {
-        onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey(id!) });
-          setOptimisticLogged(s => { const n = new Set(s); n.delete(optKey); return n; });
+        onSuccess: (serverSession) => {
+          // Replace cache with server-confirmed data (no extra GET needed)
+          queryClient.setQueryData(getGetSessionQueryKey(id!), serverSession);
           setRestRemaining(defaultRest);
           getAiRest.mutate({ data: { exerciseName, exerciseCategory: category, setsCompleted: setNumber, totalSets: 5, lastSetReps: reps, isCompound } }, {
             onSuccess: res => {
@@ -176,8 +190,8 @@ export default function SessionDetailScreen() {
           });
         },
         onError: () => {
-          // Rollback
-          setOptimisticLogged(s => { const n = new Set(s); n.delete(optKey); return n; });
+          // Rollback to snapshot
+          queryClient.setQueryData(getGetSessionQueryKey(id!), snapshot);
         }
       }
     );
@@ -318,7 +332,7 @@ export default function SessionDetailScreen() {
                   {Array.from({ length: se.plannedSets }).map((_, i) => {
                     const setNumber = i + 1;
                     const existing = se.sets.find(s => s.setNumber === setNumber);
-                    const isLogged = !!existing || optimisticLogged.has(`${se.exerciseId}-${setNumber}`);
+                    const isLogged = !!existing;
                     const inp = getInput(se.exerciseId, setNumber);
                     return (
                       <View key={setNumber} style={[s.setRow, isLogged && s.setRowLogged]}>

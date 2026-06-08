@@ -1,5 +1,5 @@
 import { useGetSession, useUpdateSession, useLogSet, useUpdateRestTime, useGetAiRestSuggestion, useAddExerciseToSession, useRemoveExerciseFromSession, getGetSessionQueryKey, getListSessionsQueryKey, useListExercises, useDeleteSession, useListSessions, useListExerciseCategories, useCreateExercise, useUpdateExercise, useDeleteExercise, getListExercisesQueryKey, usePauseSession, useResumeSession } from "@workspace/api-client-react";
-import type { Exercise } from "@workspace/api-client-react";
+import type { Exercise, WorkoutSession, SetLog } from "@workspace/api-client-react";
 import { Badge } from "@/components/ui/badge";
 import { useParams, Link, useLocation } from "wouter";
 import { ArrowLeft, Check, Plus, Trash2, Timer, Sparkles, Minus, Loader2, X, ChevronDown, ChevronUp, History, Dumbbell, CopyPlus, PenLine, ToggleLeft, ToggleRight } from "lucide-react";
@@ -50,7 +50,6 @@ export default function SessionDetail() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [openExerciseId, setOpenExerciseId] = useState<string | null>(null);
   const [pendingSetOps, setPendingSetOps] = useState<Set<string>>(new Set());
-  const [optimisticLogged, setOptimisticLogged] = useState<Set<string>>(new Set());
   const [addTab, setAddTab] = useState<"library" | "history" | "create">("library");
   const [expandedPastSession, setExpandedPastSession] = useState<string | null>(null);
   const [librarySearch, setLibrarySearch] = useState("");
@@ -131,17 +130,29 @@ export default function SessionDetail() {
 
   const handleLogSet = (exerciseId: string, setNumber: number, reps: number, weightKg: number, defaultRest: number, exerciseName: string, category: string, isCompound: boolean) => {
     if (reps <= 0) return;
-    const key = `log-${exerciseId}-${setNumber}`;
-    const optKey = `${exerciseId}-${setNumber}`;
-    // Optimistic: mark as logged immediately
-    setOptimisticLogged(s => new Set(s).add(optKey));
-    setPendingSetOps(s => new Set(s).add(key));
+    // Snapshot for rollback
+    const snapshot = queryClient.getQueryData<WorkoutSession>(getGetSessionQueryKey(id!));
+    // Write new set directly into the cache — instant UI update, no re-fetch needed
+    queryClient.setQueryData<WorkoutSession>(getGetSessionQueryKey(id!), (old) => {
+      if (!old) return old;
+      return {
+        ...old,
+        exercises: old.exercises.map(ex => {
+          if (ex.exerciseId !== exerciseId) return ex;
+          const newSet: SetLog = { setNumber, reps, weightKg: weightKg || null, restSeconds: defaultRest, completedAt: new Date().toISOString() };
+          const existsIdx = ex.sets.findIndex(s => s.setNumber === setNumber);
+          const newSets = existsIdx >= 0
+            ? ex.sets.map(s => s.setNumber === setNumber ? newSet : s)
+            : [...ex.sets, newSet].sort((a, b) => a.setNumber - b.setNumber);
+          return { ...ex, sets: newSets };
+        }),
+      };
+    });
     logSet.mutate({ id: id!, exerciseId, data: { setNumber, reps, weightKg: weightKg || undefined, restSeconds: defaultRest } }, {
-      onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey(id!) });
+      onSuccess: (serverSession) => {
+        // Replace cache with server-confirmed data (no extra round-trip GET)
+        queryClient.setQueryData(getGetSessionQueryKey(id!), serverSession);
         setRestRemaining(defaultRest);
-        setPendingSetOps(s => { const n = new Set(s); n.delete(key); return n; });
-        setOptimisticLogged(s => { const n = new Set(s); n.delete(optKey); return n; });
         getAiRest.mutate({ data: { exerciseName, exerciseCategory: category, setsCompleted: setNumber, totalSets: 5, lastSetReps: reps, isCompound } }, {
           onSuccess: (res) => {
             if (res.suggestedRestSeconds) {
@@ -152,9 +163,8 @@ export default function SessionDetail() {
         });
       },
       onError: () => {
-        // Rollback optimistic state on failure
-        setOptimisticLogged(s => { const n = new Set(s); n.delete(optKey); return n; });
-        setPendingSetOps(s => { const n = new Set(s); n.delete(key); return n; });
+        // Rollback to snapshot
+        queryClient.setQueryData(getGetSessionQueryKey(id!), snapshot);
       }
     });
   };
@@ -498,7 +508,7 @@ export default function SessionDetail() {
                     {Array.from({ length: se.plannedSets }).map((_, i) => {
                       const setNumber = i + 1;
                       const existingSet = se.sets.find(s => s.setNumber === setNumber);
-                      const isLogged = !!existingSet || optimisticLogged.has(`${se.exerciseId}-${setNumber}`);
+                      const isLogged = !!existingSet;
                       const logKey = `log-${se.exerciseId}-${setNumber}`;
                       const delKey = `del-${se.exerciseId}-${setNumber}`;
                       const isPendingLog = pendingSetOps.has(logKey);
