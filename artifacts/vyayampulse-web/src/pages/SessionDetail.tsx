@@ -3,6 +3,7 @@ import type { Exercise, WorkoutSession, SetLog } from "@workspace/api-client-rea
 import { Badge } from "@/components/ui/badge";
 import { useParams, Link, useLocation } from "wouter";
 import { ArrowLeft, Check, Plus, Trash2, Timer, Sparkles, Minus, Loader2, X, ChevronDown, ChevronUp, History, Dumbbell, CopyPlus, PenLine, ToggleLeft, ToggleRight, Info } from "lucide-react";
+import { ExerciseAnimation } from "@/components/ExerciseAnimation";
 import { format } from "date-fns";
 import { useState, useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -976,13 +977,7 @@ export default function SessionDetail() {
       {howToExercise && (
         <Dialog open={!!howToExercise} onOpenChange={(o) => { if (!o) setHowToExercise(null); }}>
           <DialogContent className="bg-card border-card-border sm:max-w-md p-0 overflow-hidden">
-            {howToExercise.imageUrl && (
-              <img
-                src={howToExercise.imageUrl}
-                alt={howToExercise.name}
-                className="w-full h-52 object-cover"
-              />
-            )}
+            <ExerciseAnimation category={howToExercise.categoryName} className="w-full h-52 rounded-none" />
             <div className="p-5 space-y-3">
               <div>
                 <h2 className="text-xl font-black uppercase tracking-tight">{howToExercise.name}</h2>

@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from "react";
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  TextInput, ActivityIndicator, Alert, Modal, FlatList, Platform, Image,
+  TextInput, ActivityIndicator, Alert, Modal, FlatList, Platform,
 } from "react-native";
+import ExerciseAnimation from "@/components/ExerciseAnimation";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -741,9 +742,7 @@ export default function SessionDetailScreen() {
               </TouchableOpacity>
             </View>
             <ScrollView showsVerticalScrollIndicator={false}>
-              {howToExercise.imageUrl ? (
-                <Image source={{ uri: howToExercise.imageUrl }} style={s.howToImage} resizeMode="cover" />
-              ) : null}
+              <ExerciseAnimation category={howToExercise.categoryName} width={380} height={210} />
               <View style={s.howToBody}>
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 14 }}>
                   <View style={[s.howToBadge, { backgroundColor: `${colors.primary}20` }]}>
