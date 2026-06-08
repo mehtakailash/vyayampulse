@@ -7,7 +7,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import { useListSessions, useGetCurrentAuthUser } from "@workspace/api-client-react";
+import { useListSessions, useGetCurrentAuthUser, useRepeatSession, getListSessionsQueryKey } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { useColors } from "@/hooks/useColors";
 import { useWeightUnit } from "@/hooks/useWeightUnit";
@@ -23,6 +24,19 @@ export default function HomeScreen() {
   const completedSessions = (sessions ?? []).filter(s => s.completedAt);
   const recentSessions = completedSessions.slice(0, 5);
   const isGuest = !auth?.user;
+
+  const queryClient = useQueryClient();
+  const repeatSession = useRepeatSession();
+
+  const handleRepeat = (id: string) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    repeatSession.mutate({ id }, {
+      onSuccess: (newSession) => {
+        queryClient.invalidateQueries({ queryKey: getListSessionsQueryKey() });
+        router.push(`/session/${newSession.id}`);
+      },
+    });
+  };
 
   const handleStartWorkout = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -155,13 +169,8 @@ export default function HomeScreen() {
               ? format(new Date(session.startedAt), "EEE, MMM d")
               : session.name;
             return (
-              <TouchableOpacity
-                key={session.id}
-                style={s.sessionCard}
-                onPress={() => router.push(`/session/${session.id}`)}
-                activeOpacity={0.75}
-              >
-                <View style={{ flex: 1 }}>
+              <View key={session.id} style={s.sessionCard}>
+                <TouchableOpacity style={{ flex: 1 }} onPress={() => router.push(`/session/${session.id}`)} activeOpacity={0.75}>
                   <Text style={s.sessionName}>{name}</Text>
                   {cats.length > 0 && (
                     <View style={s.badgeRow}>
@@ -172,11 +181,15 @@ export default function HomeScreen() {
                       ))}
                     </View>
                   )}
-                </View>
-                <View style={{ alignItems: "flex-end" }}>
+                </TouchableOpacity>
+                <View style={{ alignItems: "flex-end", gap: 8 }}>
                   <Text style={s.statusText}>{session.totalDurationMinutes != null ? `${session.totalDurationMinutes} min` : "DONE"}</Text>
+                  <TouchableOpacity style={s.repeatBtn} onPress={() => handleRepeat(session.id)} activeOpacity={0.7}>
+                    <Ionicons name="refresh" size={11} color="#09090f" />
+                    <Text style={s.repeatBtnText}>REPEAT</Text>
+                  </TouchableOpacity>
                 </View>
-              </TouchableOpacity>
+              </View>
             );
           })
         )}
@@ -229,5 +242,7 @@ function makeStyles(colors: ReturnType<typeof import("@/hooks/useColors").useCol
     badge: { backgroundColor: colors.secondary, borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2 },
     badgeText: { fontSize: 10, fontFamily: "Inter_700Bold", color: colors.mutedForeground, letterSpacing: 0.8, textTransform: "uppercase" },
     statusText: { fontSize: 12, fontFamily: "Inter_600SemiBold", color: colors.mutedForeground },
+    repeatBtn: { backgroundColor: colors.primary, borderRadius: 4, paddingHorizontal: 8, paddingVertical: 4, flexDirection: "row", alignItems: "center", gap: 4 },
+    repeatBtnText: { fontSize: 9, fontFamily: "Inter_700Bold", color: "#09090f", letterSpacing: 1.5 },
   });
 }

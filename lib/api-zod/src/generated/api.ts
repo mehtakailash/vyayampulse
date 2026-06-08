@@ -635,6 +635,14 @@ export const UpdateSessionResponse = zod.object({
 
 
 /**
+ * @summary Create a new session repeating the exercises from a past session
+ */
+export const RepeatSessionParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+
+/**
  * @summary Pause an active session
  */
 export const PauseSessionParams = zod.object({

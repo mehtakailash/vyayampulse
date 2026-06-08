@@ -793,6 +793,49 @@ async def delete_session_endpoint(session_id: str):
     return {"success": True}
 
 
+@app.post("/sessions/{session_id}/repeat", status_code=201)
+async def repeat_session(session_id: str, request: Request, response: Response):
+    user = get_current_user(request)
+    guest_id = get_guest_id(request)
+    if not guest_id:
+        guest_id = create_guest_id()
+    is_guest = not user
+    conn = get_db()
+    try:
+        src = conn.execute("SELECT * FROM workout_sessions WHERE id = ?", (session_id,)).fetchone()
+        if not src:
+            raise HTTPException(status_code=404, detail="Session not found")
+        src = row_to_dict(src)
+        se_rows = conn.execute(
+            "SELECT * FROM session_exercises WHERE session_id = ? ORDER BY sort_order",
+            (session_id,),
+        ).fetchall()
+        new_id = str(uuid.uuid4())
+        now = datetime.utcnow().isoformat()
+        conn.execute(
+            "INSERT INTO workout_sessions (id, name, workout_id, user_id, guest_session_id, is_guest, started_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (new_id, src["name"], src.get("workout_id"),
+             user["id"] if user else None,
+             guest_id if is_guest else None, 1 if is_guest else 0, now),
+        )
+        for se in [row_to_dict(r) for r in se_rows]:
+            conn.execute(
+                "INSERT INTO session_exercises (id, session_id, exercise_id, sort_order, planned_sets, planned_reps, planned_weight_kg, rest_seconds) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (str(uuid.uuid4()), new_id, se["exercise_id"], se["sort_order"],
+                 se["planned_sets"], se["planned_reps"], se.get("planned_weight_kg"), se["rest_seconds"]),
+            )
+        conn.commit()
+        row = conn.execute("SELECT * FROM workout_sessions WHERE id = ?", (new_id,)).fetchone()
+        new_session = row_to_dict(row)
+    finally:
+        conn.close()
+    ex_map = {e["id"]: e for e in get_all_exercises()}
+    resp = make_session_response(new_session, ex_map)
+    if is_guest:
+        response.set_cookie(GUEST_COOKIE_NAME, guest_id, httponly=True, samesite="lax", max_age=30 * 24 * 3600)
+    return resp
+
+
 @app.post("/sessions/{session_id}/pause")
 async def pause_session(session_id: str, request: Request):
     conn = get_db()

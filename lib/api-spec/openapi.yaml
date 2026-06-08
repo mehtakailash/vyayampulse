@@ -469,6 +469,25 @@ paths:
               schema:
                 $ref: "#/components/schemas/WorkoutSession"
 
+  /sessions/{id}/repeat:
+    post:
+      operationId: repeatSession
+      tags: [sessions]
+      summary: Create a new session repeating the exercises from a past session
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "201":
+          description: New session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkoutSession"
+
   /sessions/{id}/pause:
     post:
       operationId: pauseSession

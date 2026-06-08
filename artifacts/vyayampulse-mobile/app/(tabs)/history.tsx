@@ -6,7 +6,8 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { useListSessions } from "@workspace/api-client-react";
+import { useListSessions, useRepeatSession, getListSessionsQueryKey } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { useColors } from "@/hooks/useColors";
 
@@ -14,6 +15,17 @@ export default function HistoryScreen() {
   const colors = useColors();
   const router = useRouter();
   const { data: sessions, isLoading, refetch, isRefetching } = useListSessions();
+  const queryClient = useQueryClient();
+  const repeatSession = useRepeatSession();
+
+  const handleRepeat = (id: string) => {
+    repeatSession.mutate({ id }, {
+      onSuccess: (newSession) => {
+        queryClient.invalidateQueries({ queryKey: getListSessionsQueryKey() });
+        router.push(`/session/${newSession.id}`);
+      },
+    });
+  };
 
   const insets = useSafeAreaInsets();
   const s = makeStyles(colors);
@@ -50,12 +62,8 @@ export default function HistoryScreen() {
               ? format(new Date(item.startedAt), "EEE, MMM d")
               : item.name;
             return (
-              <TouchableOpacity
-                style={[s.card, isActive && s.activeCard]}
-                onPress={() => router.push(`/session/${item.id}`)}
-                activeOpacity={0.75}
-              >
-                <View style={{ flex: 1 }}>
+              <View style={[s.card, isActive && s.activeCard]}>
+                <TouchableOpacity style={{ flex: 1 }} onPress={() => router.push(`/session/${item.id}`)} activeOpacity={0.75}>
                   <Text style={s.cardDate}>{format(new Date(item.startedAt), "EEEE, MMM d")}</Text>
                   <Text style={s.cardName}>{name}</Text>
                   {isActive && <Text style={s.activeLabel}>IN PROGRESS</Text>}
@@ -74,9 +82,17 @@ export default function HistoryScreen() {
                       {item.totalDurationMinutes != null ? ` · ${item.totalDurationMinutes} min` : ""}
                     </Text>
                   )}
+                </TouchableOpacity>
+                <View style={{ alignItems: "center", gap: 10 }}>
+                  {!isActive && (
+                    <TouchableOpacity style={s.repeatBtn} onPress={() => handleRepeat(item.id)} activeOpacity={0.7}>
+                      <Ionicons name="refresh" size={11} color="#09090f" />
+                      <Text style={s.repeatBtnText}>REPEAT</Text>
+                    </TouchableOpacity>
+                  )}
+                  <Ionicons name="chevron-forward" size={20} color={colors.muted} />
                 </View>
-                <Ionicons name="chevron-forward" size={20} color={colors.muted} />
-              </TouchableOpacity>
+              </View>
             );
           }}
         />
@@ -102,5 +118,7 @@ function makeStyles(colors: ReturnType<typeof import("@/hooks/useColors").useCol
     badge: { backgroundColor: colors.secondary, borderRadius: 4, paddingHorizontal: 10, paddingVertical: 4 },
     badgeText: { fontSize: 11, fontFamily: "Inter_600SemiBold", color: colors.mutedForeground },
     exerciseCount: { fontSize: 12, fontFamily: "Inter_500Medium", color: colors.mutedForeground, marginTop: 6 },
+    repeatBtn: { backgroundColor: colors.primary, borderRadius: 4, paddingHorizontal: 8, paddingVertical: 4, flexDirection: "row", alignItems: "center", gap: 4 },
+    repeatBtnText: { fontSize: 9, fontFamily: "Inter_700Bold", color: "#09090f", letterSpacing: 1.5 },
   });
 }
