@@ -132,6 +132,8 @@ export default function SessionDetail() {
     if (reps <= 0) return;
     // Snapshot for rollback
     const snapshot = queryClient.getQueryData<WorkoutSession>(getGetSessionQueryKey(id!));
+    // Clear any remaining rest from the previous set immediately
+    setRestRemaining(0);
     // Write new set directly into the cache — instant UI update, no re-fetch needed
     queryClient.setQueryData<WorkoutSession>(getGetSessionQueryKey(id!), (old) => {
       if (!old) return old;

@@ -157,6 +157,8 @@ export default function SessionDetailScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     // Snapshot for rollback
     const snapshot = queryClient.getQueryData<WorkoutSession>(getGetSessionQueryKey(id!));
+    // Clear any remaining rest from the previous set immediately
+    setRestRemaining(0);
     // Write directly into the cache — instant UI update
     queryClient.setQueryData<WorkoutSession>(getGetSessionQueryKey(id!), (old) => {
       if (!old) return old;
