@@ -48,6 +48,7 @@ export default function SessionDetail() {
   const [pendingSetOps, setPendingSetOps] = useState<Set<string>>(new Set());
   const [addTab, setAddTab] = useState<"library" | "history" | "create">("library");
   const [expandedPastSession, setExpandedPastSession] = useState<string | null>(null);
+  const [librarySearch, setLibrarySearch] = useState("");
   const [newEx, setNewEx] = useState({ name: "", category: "chest", equipment: "", defaultSets: "3", defaultReps: "10", defaultRestSeconds: "60", difficulty: "beginner" as "beginner" | "intermediate" | "advanced", isCompound: false });
 
   const { data: allExercises } = useListExercises();
@@ -521,6 +522,7 @@ export default function SessionDetail() {
             if (!open) {
               setAddTab("library");
               setExpandedPastSession(null);
+              setLibrarySearch("");
             }
           }}>
             <DialogTrigger asChild>
@@ -565,7 +567,26 @@ export default function SessionDetail() {
                 {/* ── Library tab ── */}
                 {addTab === "library" && (
                   <>
-                    {allExercises?.map(ex => {
+                    <div className="relative mb-3">
+                      <input
+                        className="w-full h-10 bg-muted/20 border border-card-border rounded-lg pl-9 pr-9 text-sm font-medium text-foreground placeholder:text-muted-foreground outline-none focus:border-primary transition-colors"
+                        placeholder="Search by name or category…"
+                        value={librarySearch}
+                        onChange={e => setLibrarySearch(e.target.value)}
+                        autoComplete="off"
+                      />
+                      <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+                      {librarySearch && (
+                        <button className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground" onClick={() => setLibrarySearch("")}>
+                          <X className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+                    {allExercises?.filter(ex => {
+                      if (!librarySearch) return true;
+                      const q = librarySearch.toLowerCase();
+                      return ex.name.toLowerCase().includes(q) || (ex.categoryName ?? "").toLowerCase().includes(q);
+                    }).map(ex => {
                       const alreadyAdded = addedExerciseIds.has(ex.id);
                       return (
                         <div

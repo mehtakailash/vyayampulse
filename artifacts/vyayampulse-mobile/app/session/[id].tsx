@@ -392,97 +392,77 @@ export default function SessionDetailScreen() {
           )}
 
           {addTab === "create" && (
-            <ScrollView contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 60 }}>
+            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 60 }}>
               {/* Name */}
-              <View style={s.formGroup}>
-                <Text style={s.formLabel}>EXERCISE NAME *</Text>
-                <TextInput
-                  style={s.formInput}
-                  placeholder="e.g. Bulgarian Split Squat"
-                  placeholderTextColor={colors.mutedForeground}
-                  value={newEx.name}
-                  onChangeText={v => setNewEx(p => ({ ...p, name: v }))}
-                  autoCorrect={false}
-                />
-              </View>
+              <Text style={s.formLabel}>EXERCISE NAME *</Text>
+              <TextInput
+                style={[s.formInput, { marginTop: 6, marginBottom: 16 }]}
+                placeholder="e.g. Bulgarian Split Squat"
+                placeholderTextColor={colors.mutedForeground}
+                value={newEx.name}
+                onChangeText={v => setNewEx(p => ({ ...p, name: v }))}
+                autoCorrect={false}
+              />
+
               {/* Category */}
-              <View style={s.formGroup}>
-                <Text style={s.formLabel}>CATEGORY *</Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 6 }}>
-                  <View style={{ flexDirection: "row", gap: 8 }}>
-                    {(categories ?? []).map((c: any) => (
-                      <TouchableOpacity
-                        key={c.id}
-                        style={[s.catPill, newEx.category === c.id && s.catPillActive]}
-                        onPress={() => setNewEx(p => ({ ...p, category: c.id }))}
-                      >
-                        <Text style={[s.catPillText, newEx.category === c.id && s.catPillTextActive]}>{c.name}</Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                </ScrollView>
+              <Text style={s.formLabel}>CATEGORY *</Text>
+              <View style={[s.pillWrap, { marginTop: 8, marginBottom: 16 }]}>
+                {(categories ?? []).map((c: any) => (
+                  <TouchableOpacity
+                    key={c.id}
+                    style={[s.catPill, newEx.category === c.id && s.catPillActive]}
+                    onPress={() => setNewEx(p => ({ ...p, category: c.id }))}
+                  >
+                    <Text style={[s.catPillText, newEx.category === c.id && s.catPillTextActive]}>{c.name}</Text>
+                  </TouchableOpacity>
+                ))}
               </View>
+
               {/* Equipment */}
-              <View style={s.formGroup}>
-                <Text style={s.formLabel}>EQUIPMENT</Text>
-                <TextInput
-                  style={s.formInput}
-                  placeholder="e.g. Barbell, Dumbbell, Bodyweight"
-                  placeholderTextColor={colors.mutedForeground}
-                  value={newEx.equipment}
-                  onChangeText={v => setNewEx(p => ({ ...p, equipment: v }))}
-                  autoCorrect={false}
-                />
-              </View>
+              <Text style={s.formLabel}>EQUIPMENT</Text>
+              <TextInput
+                style={[s.formInput, { marginTop: 6, marginBottom: 16 }]}
+                placeholder="e.g. Barbell, Dumbbell, Bodyweight"
+                placeholderTextColor={colors.mutedForeground}
+                value={newEx.equipment}
+                onChangeText={v => setNewEx(p => ({ ...p, equipment: v }))}
+                autoCorrect={false}
+              />
+
               {/* Sets / Reps / Rest */}
-              <View style={{ flexDirection: "row", gap: 10 }}>
-                <View style={[s.formGroup, { flex: 1 }]}>
+              <View style={{ flexDirection: "row", marginBottom: 16 }}>
+                <View style={{ flex: 1, marginRight: 8 }}>
                   <Text style={s.formLabel}>SETS</Text>
-                  <TextInput
-                    style={s.formInput}
-                    keyboardType="numeric"
-                    value={newEx.defaultSets}
-                    onChangeText={v => setNewEx(p => ({ ...p, defaultSets: v }))}
-                  />
+                  <TextInput style={[s.formInput, { marginTop: 6 }]} keyboardType="numeric" value={newEx.defaultSets} onChangeText={v => setNewEx(p => ({ ...p, defaultSets: v }))} />
                 </View>
-                <View style={[s.formGroup, { flex: 1 }]}>
+                <View style={{ flex: 1, marginRight: 8 }}>
                   <Text style={s.formLabel}>REPS</Text>
-                  <TextInput
-                    style={s.formInput}
-                    keyboardType="numeric"
-                    value={newEx.defaultReps}
-                    onChangeText={v => setNewEx(p => ({ ...p, defaultReps: v }))}
-                  />
+                  <TextInput style={[s.formInput, { marginTop: 6 }]} keyboardType="numeric" value={newEx.defaultReps} onChangeText={v => setNewEx(p => ({ ...p, defaultReps: v }))} />
                 </View>
-                <View style={[s.formGroup, { flex: 1 }]}>
+                <View style={{ flex: 1 }}>
                   <Text style={s.formLabel}>REST (s)</Text>
-                  <TextInput
-                    style={s.formInput}
-                    keyboardType="numeric"
-                    value={newEx.defaultRestSeconds}
-                    onChangeText={v => setNewEx(p => ({ ...p, defaultRestSeconds: v }))}
-                  />
+                  <TextInput style={[s.formInput, { marginTop: 6 }]} keyboardType="numeric" value={newEx.defaultRestSeconds} onChangeText={v => setNewEx(p => ({ ...p, defaultRestSeconds: v }))} />
                 </View>
               </View>
+
               {/* Difficulty */}
-              <View style={s.formGroup}>
-                <Text style={s.formLabel}>DIFFICULTY</Text>
-                <View style={{ flexDirection: "row", gap: 8, marginTop: 6 }}>
-                  {(["beginner", "intermediate", "advanced"] as const).map(d => (
-                    <TouchableOpacity
-                      key={d}
-                      style={[s.catPill, newEx.difficulty === d && s.catPillActive]}
-                      onPress={() => setNewEx(p => ({ ...p, difficulty: d }))}
-                    >
-                      <Text style={[s.catPillText, newEx.difficulty === d && s.catPillTextActive]}>
-                        {d.charAt(0).toUpperCase() + d.slice(1)}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
+              <Text style={s.formLabel}>DIFFICULTY</Text>
+              <View style={[s.pillWrap, { marginTop: 8, marginBottom: 16 }]}>
+                {(["beginner", "intermediate", "advanced"] as const).map(d => (
+                  <TouchableOpacity
+                    key={d}
+                    style={[s.catPill, newEx.difficulty === d && s.catPillActive]}
+                    onPress={() => setNewEx(p => ({ ...p, difficulty: d }))}
+                  >
+                    <Text style={[s.catPillText, newEx.difficulty === d && s.catPillTextActive]}>
+                      {d.charAt(0).toUpperCase() + d.slice(1)}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
               </View>
+
               {/* Is Compound */}
-              <TouchableOpacity style={s.toggleRow} onPress={() => setNewEx(p => ({ ...p, isCompound: !p.isCompound }))}>
+              <TouchableOpacity style={[s.toggleRow, { marginBottom: 20 }]} onPress={() => setNewEx(p => ({ ...p, isCompound: !p.isCompound }))}>
                 <View style={{ flex: 1 }}>
                   <Text style={s.formLabel}>COMPOUND MOVEMENT</Text>
                   <Text style={{ color: colors.mutedForeground, fontSize: 12, marginTop: 2 }}>Works multiple muscle groups</Text>
@@ -491,6 +471,7 @@ export default function SessionDetailScreen() {
                   <View style={[s.toggleThumb, newEx.isCompound && s.toggleThumbOn]} />
                 </View>
               </TouchableOpacity>
+
               {/* Save */}
               <TouchableOpacity
                 style={[s.saveBtn, (!newEx.name.trim() || createExercise.isPending) && s.saveBtnDisabled]}
@@ -648,7 +629,8 @@ function makeStyles(colors: ReturnType<typeof import("@/hooks/useColors").useCol
     copyAllText: { fontFamily: "Inter_700Bold", fontSize: 12, color: colors.primaryForeground, letterSpacing: 1 },
     pastExRow: { flexDirection: "row", alignItems: "center", padding: 12, borderTopWidth: 1, borderTopColor: colors.border, gap: 10 },
     formGroup: { gap: 6 },
-    formLabel: { fontFamily: "Inter_700Bold", fontSize: 11, color: colors.mutedForeground, letterSpacing: 1.5 },
+    formLabel: { fontFamily: "Inter_700Bold", fontSize: 11, color: colors.mutedForeground, letterSpacing: 1.5, marginBottom: 0 },
+    pillWrap: { flexDirection: "row", flexWrap: "wrap", rowGap: 8, columnGap: 8 },
     formInput: { height: 44, backgroundColor: colors.card, borderRadius: colors.radius, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 12, fontFamily: "Inter_400Regular", fontSize: 14, color: colors.foreground },
     catPill: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 20, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
     catPillActive: { backgroundColor: colors.primary, borderColor: colors.primary },
