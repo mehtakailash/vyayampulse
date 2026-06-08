@@ -742,7 +742,7 @@ export default function SessionDetailScreen() {
               </TouchableOpacity>
             </View>
             <ScrollView showsVerticalScrollIndicator={false}>
-              <ExerciseAnimation category={howToExercise.categoryName} width={380} height={210} />
+              <ExerciseAnimation exerciseId={howToExercise.id} category={howToExercise.categoryName} width={380} height={210} />
               <View style={s.howToBody}>
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 14 }}>
                   <View style={[s.howToBadge, { backgroundColor: `${colors.primary}20` }]}>

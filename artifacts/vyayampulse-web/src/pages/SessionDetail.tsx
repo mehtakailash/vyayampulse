@@ -977,7 +977,7 @@ export default function SessionDetail() {
       {howToExercise && (
         <Dialog open={!!howToExercise} onOpenChange={(o) => { if (!o) setHowToExercise(null); }}>
           <DialogContent className="bg-card border-card-border sm:max-w-md p-0 overflow-hidden">
-            <ExerciseAnimation category={howToExercise.categoryName} className="w-full h-52 rounded-none" />
+            <ExerciseAnimation exerciseId={howToExercise.id} category={howToExercise.categoryName} className="w-full h-52 rounded-none" />
             <div className="p-5 space-y-3">
               <div>
                 <h2 className="text-xl font-black uppercase tracking-tight">{howToExercise.name}</h2>
