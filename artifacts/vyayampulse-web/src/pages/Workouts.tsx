@@ -1,4 +1,5 @@
 import { useListWorkouts, useCreateWorkout, useCreateSession, getListWorkoutsQueryKey } from "@workspace/api-client-react";
+import { MuscleDiagram } from "@/components/MuscleDiagram";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Link, useLocation } from "wouter";
@@ -64,10 +65,17 @@ export default function Workouts() {
             </h2>
             {workouts.map(w => {
               const isStarting = startingId === w.id;
+              const allMuscles = [...new Set(w.exercises.flatMap(e => e.exercise.muscleGroups))];
               return (
                 <Card key={w.id} className="p-4 bg-card border-card-border flex flex-col gap-4">
-                  <div>
-                    <h3 className="font-black text-xl uppercase tracking-tight">{w.name}</h3>
+                  <div className="flex items-center gap-4">
+                    {allMuscles.length > 0 && (
+                      <div className="shrink-0">
+                        <MuscleDiagram muscleGroups={allMuscles} size="sm" />
+                      </div>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <h3 className="font-black text-xl uppercase tracking-tight">{w.name}</h3>
                     <p className="text-sm text-muted-foreground mt-1 font-medium">
                       {w.exercises.length} exercise{w.exercises.length !== 1 ? "s" : ""}
                       {w.totalDurationMinutes ? ` · ~${w.totalDurationMinutes} min` : ""}
@@ -77,6 +85,7 @@ export default function Workouts() {
                         {w.exercises.map(e => e.exercise.name).join(" · ")}
                       </p>
                     )}
+                    </div>
                   </div>
                   <div className="flex gap-2">
                     <Link href={`/workouts/${w.id}`} className="flex-1">

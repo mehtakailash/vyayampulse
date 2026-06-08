@@ -5,6 +5,7 @@ import { useColors } from "@/hooks/useColors";
 
 interface Props {
   muscleGroups: string[];
+  size?: "sm" | "lg";
 }
 
 const MUSCLE_MAP: Record<string, string[]> = {
@@ -65,12 +66,12 @@ function getActive(muscleGroups: string[]): Set<string> {
   return active;
 }
 
-export default function MuscleDiagram({ muscleGroups }: Props) {
+export default function MuscleDiagram({ muscleGroups, size = "lg" }: Props) {
   const { width } = useWindowDimensions();
   const colors = useColors();
   const active = getActive(muscleGroups);
 
-  const svgWidth = Math.min(width - 32, 340);
+  const svgWidth = size === "sm" ? 108 : Math.min(width - 32, 340);
   const svgHeight = svgWidth * (185 / 200);
 
   const ON  = colors.primary;       // #aaff00

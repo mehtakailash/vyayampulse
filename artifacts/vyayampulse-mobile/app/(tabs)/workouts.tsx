@@ -10,6 +10,7 @@ import * as Haptics from "expo-haptics";
 import {
   useListWorkouts, useCreateWorkout, getListWorkoutsQueryKey,
 } from "@workspace/api-client-react";
+import MuscleDiagram from "@/components/MuscleDiagram";
 import { useQueryClient } from "@tanstack/react-query";
 import { useColors } from "@/hooks/useColors";
 
@@ -68,12 +69,16 @@ export default function WorkoutsScreen() {
           }
           renderItem={({ item }) => {
             const cats = [...new Set(item.exercises.map(e => e.exercise.categoryName).filter(Boolean))];
+            const allMuscles = [...new Set(item.exercises.flatMap(e => e.exercise.muscleGroups))];
             return (
               <TouchableOpacity
                 style={s.card}
                 onPress={() => router.push(`/workout/${item.id}`)}
                 activeOpacity={0.75}
               >
+                {allMuscles.length > 0 && (
+                  <MuscleDiagram muscleGroups={allMuscles} size="sm" />
+                )}
                 <View style={{ flex: 1 }}>
                   <Text style={s.cardName}>{item.name}</Text>
                   <Text style={s.cardMeta}>{item.exercises.length} exercises</Text>
