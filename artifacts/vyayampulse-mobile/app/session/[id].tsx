@@ -70,6 +70,7 @@ export default function SessionDetailScreen() {
 
   const [restRemaining, setRestRemaining] = useState(0);
   const [elapsed, setElapsed] = useState(0);
+  const [optimisticLogged, setOptimisticLogged] = useState<Set<string>>(new Set());
   const [aiSuggestion, setAiSuggestion] = useState<string | null>(null);
   const [openExerciseId, setOpenExerciseId] = useState<string | null>(null);
   const [addModalOpen, setAddModalOpen] = useState(false);
@@ -155,11 +156,15 @@ export default function SessionDetailScreen() {
     const weightKg = isRunExercise ? rawWeight : toKg(rawWeight);
     if (reps <= 0) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    const optKey = `${exerciseId}-${setNumber}`;
+    // Optimistic: mark green immediately
+    setOptimisticLogged(s => new Set(s).add(optKey));
     logSetMutation.mutate(
       { id: id!, exerciseId, data: { setNumber, reps, weightKg: weightKg || undefined, restSeconds: defaultRest } },
       {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey(id!) });
+          setOptimisticLogged(s => { const n = new Set(s); n.delete(optKey); return n; });
           setRestRemaining(defaultRest);
           getAiRest.mutate({ data: { exerciseName, exerciseCategory: category, setsCompleted: setNumber, totalSets: 5, lastSetReps: reps, isCompound } }, {
             onSuccess: res => {
@@ -169,6 +174,10 @@ export default function SessionDetailScreen() {
               }
             }
           });
+        },
+        onError: () => {
+          // Rollback
+          setOptimisticLogged(s => { const n = new Set(s); n.delete(optKey); return n; });
         }
       }
     );
@@ -309,7 +318,7 @@ export default function SessionDetailScreen() {
                   {Array.from({ length: se.plannedSets }).map((_, i) => {
                     const setNumber = i + 1;
                     const existing = se.sets.find(s => s.setNumber === setNumber);
-                    const isLogged = !!existing;
+                    const isLogged = !!existing || optimisticLogged.has(`${se.exerciseId}-${setNumber}`);
                     const inp = getInput(se.exerciseId, setNumber);
                     return (
                       <View key={setNumber} style={[s.setRow, isLogged && s.setRowLogged]}>
