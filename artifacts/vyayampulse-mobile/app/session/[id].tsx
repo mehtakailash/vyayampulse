@@ -84,13 +84,15 @@ export default function SessionDetailScreen() {
 
   useEffect(() => {
     if (!session) return;
-    const start = new Date(session.startedAt).getTime();
+    const toUtc = (s: string) => new Date(s.endsWith("Z") || s.includes("+") ? s : s + "Z").getTime();
+    const start = toUtc(session.startedAt);
     if (session.completedAt) {
-      setElapsed(Math.floor((new Date(session.completedAt).getTime() - start) / 1000));
+      setElapsed(Math.max(0, Math.floor((toUtc(session.completedAt) - start) / 1000)));
       return;
     }
-    setElapsed(Math.floor((Date.now() - start) / 1000));
-    const tick = setInterval(() => setElapsed(Math.floor((Date.now() - start) / 1000)), 1000);
+    const calc = () => setElapsed(Math.max(0, Math.floor((Date.now() - start) / 1000)));
+    calc();
+    const tick = setInterval(calc, 1000);
     return () => clearInterval(tick);
   }, [session?.startedAt, session?.completedAt]);
 
