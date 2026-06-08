@@ -359,11 +359,13 @@ def _custom_exercise_to_response(row: dict) -> dict:
     }
 
 
-def _get_custom_exercises(category: Optional[str] = None, search: Optional[str] = None) -> list:
+def _get_custom_exercises(category: Optional[str] = None, search: Optional[str] = None, user_id: Optional[str] = None) -> list:
+    if not user_id:
+        return []
     conn = get_db()
     try:
-        q = "SELECT * FROM custom_exercises WHERE 1=1"
-        params: list = []
+        q = "SELECT * FROM custom_exercises WHERE user_id = ?"
+        params: list = [user_id]
         if category:
             q += " AND category = ?"
             params.append(category)
@@ -387,9 +389,10 @@ def _get_custom_exercise_by_id(exercise_id: str) -> Optional[dict]:
 
 
 @app.get("/exercises")
-async def list_exercises(category: Optional[str] = None, search: Optional[str] = None):
+async def list_exercises(request: Request, category: Optional[str] = None, search: Optional[str] = None):
+    user = get_current_user(request)
     static = search_exercises(category=category, search=search)
-    custom = _get_custom_exercises(category=category, search=search)
+    custom = _get_custom_exercises(category=category, search=search, user_id=user["id"] if user else None)
     return custom + static
 
 
@@ -439,9 +442,12 @@ class UpdateExerciseBody(BaseModel):
 
 @app.put("/exercises/{exercise_id}", status_code=200)
 async def update_exercise(exercise_id: str, body: UpdateExerciseBody, request: Request):
+    user = get_current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
     conn = get_db()
     try:
-        row = conn.execute("SELECT * FROM custom_exercises WHERE id = ?", (exercise_id,)).fetchone()
+        row = conn.execute("SELECT * FROM custom_exercises WHERE id = ? AND user_id = ?", (exercise_id, user["id"])).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Exercise not found or not editable")
         updates = {}
@@ -476,9 +482,12 @@ async def update_exercise(exercise_id: str, body: UpdateExerciseBody, request: R
 
 @app.delete("/exercises/{exercise_id}", status_code=204)
 async def delete_exercise(exercise_id: str, request: Request):
+    user = get_current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
     conn = get_db()
     try:
-        row = conn.execute("SELECT * FROM custom_exercises WHERE id = ?", (exercise_id,)).fetchone()
+        row = conn.execute("SELECT * FROM custom_exercises WHERE id = ? AND user_id = ?", (exercise_id, user["id"])).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Exercise not found or not deletable")
         conn.execute("DELETE FROM custom_exercises WHERE id = ?", (exercise_id,))
