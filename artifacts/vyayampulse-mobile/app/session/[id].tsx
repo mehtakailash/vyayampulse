@@ -206,9 +206,15 @@ export default function SessionDetailScreen() {
           setRestRemaining(defaultRest);
           getAiRest.mutate({ data: { exerciseName, exerciseCategory: category, setsCompleted: setNumber, totalSets: 5, lastSetReps: reps, isCompound } }, {
             onSuccess: res => {
-              if (res.suggestedRestSeconds) {
-                setRestRemaining(res.suggestedRestSeconds);
-                setAiSuggestion(res.reason ?? null);
+              // Show AI suggestion as info text only — never override the timer
+              // (overriding caused the timer to unexpectedly jump to 3 min for compound exercises)
+              if (res.reason || res.suggestedRestSeconds) {
+                const mins = Math.floor((res.suggestedRestSeconds ?? 0) / 60);
+                const secs = (res.suggestedRestSeconds ?? 0) % 60;
+                const timeStr = res.suggestedRestSeconds
+                  ? (mins > 0 ? `${mins}m${secs > 0 ? ` ${secs}s` : ""}` : `${secs}s`)
+                  : null;
+                setAiSuggestion(timeStr ? `${timeStr} suggested — ${res.reason ?? ""}`.trim() : (res.reason ?? null));
               }
             }
           });

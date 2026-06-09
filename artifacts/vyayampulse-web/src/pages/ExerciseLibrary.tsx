@@ -174,14 +174,23 @@ export default function ExerciseLibrary() {
               <button
                 className={`absolute right-3 top-1/2 -translate-y-1/2 p-2 rounded-lg bg-card border transition-colors z-10 ${ex.isFavorite ? "border-red-500/40 text-red-500 hover:bg-red-500/10" : "border-card-border text-muted-foreground hover:text-red-500 hover:bg-red-500/10"}`}
                 title={ex.isFavorite ? "Remove from favorites" : "Add to favorites"}
-                onClick={async (e) => {
+                onClick={(e) => {
                   e.preventDefault();
-                  if (ex.isFavorite) {
-                    await unfavoriteMutation.mutateAsync({ id: ex.id });
-                  } else {
-                    await favoriteMutation.mutateAsync({ id: ex.id });
-                  }
-                  queryClient.invalidateQueries({ queryKey: getListExercisesQueryKey() });
+                  // Optimistic update — flip immediately, no waiting for server
+                  queryClient.setQueriesData<typeof exercises>(
+                    { queryKey: getListExercisesQueryKey() },
+                    (old) => old?.map(e => e.id === ex.id ? { ...e, isFavorite: !ex.isFavorite } : e)
+                  );
+                  const mutation = ex.isFavorite ? unfavoriteMutation : favoriteMutation;
+                  mutation.mutate({ id: ex.id }, {
+                    onError: () => {
+                      // Rollback on failure
+                      queryClient.setQueriesData<typeof exercises>(
+                        { queryKey: getListExercisesQueryKey() },
+                        (old) => old?.map(e => e.id === ex.id ? { ...e, isFavorite: ex.isFavorite } : e)
+                      );
+                    }
+                  });
                 }}
               >
                 <Heart className={`w-4 h-4 ${ex.isFavorite ? "fill-current" : ""}`} />
