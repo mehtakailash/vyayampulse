@@ -55,6 +55,7 @@ export interface AdminUser {
   profileImage?: string | null;
   isAdmin: boolean;
   createdAt: string;
+  sessionCount: number;
 }
 
 export interface ExerciseCategory {

@@ -923,12 +923,15 @@ components:
           type: boolean
         createdAt:
           type: string
+        sessionCount:
+          type: integer
       required:
         - id
         - username
         - displayName
         - isAdmin
         - createdAt
+        - sessionCount
 
     ExerciseCategory:
       type: object

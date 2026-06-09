@@ -1088,7 +1088,8 @@ export const ListAdminUsersResponseItem = zod.object({
   "displayName": zod.string(),
   "profileImage": zod.string().nullish(),
   "isAdmin": zod.boolean(),
-  "createdAt": zod.string()
+  "createdAt": zod.string(),
+  "sessionCount": zod.number()
 })
 export const ListAdminUsersResponse = zod.array(ListAdminUsersResponseItem)
 
@@ -1106,7 +1107,8 @@ export const MakeUserAdminResponse = zod.object({
   "displayName": zod.string(),
   "profileImage": zod.string().nullish(),
   "isAdmin": zod.boolean(),
-  "createdAt": zod.string()
+  "createdAt": zod.string(),
+  "sessionCount": zod.number()
 })
 
 
@@ -1123,7 +1125,8 @@ export const RevokeUserAdminResponse = zod.object({
   "displayName": zod.string(),
   "profileImage": zod.string().nullish(),
   "isAdmin": zod.boolean(),
-  "createdAt": zod.string()
+  "createdAt": zod.string(),
+  "sessionCount": zod.number()
 })
 
 

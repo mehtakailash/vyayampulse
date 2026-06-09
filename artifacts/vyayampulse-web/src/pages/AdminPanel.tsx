@@ -3,7 +3,7 @@ import {
   useGetCurrentAuthUser, useListAdminUsers, useMakeUserAdmin,
   useRevokeUserAdmin, useGetAdminStats,
 } from "@workspace/api-client-react";
-import { ShieldCheck, Shield, Loader2, Users, TrendingUp, UserPlus, ChevronDown, ChevronUp, Search, X } from "lucide-react";
+import { ShieldCheck, Loader2, Users, TrendingUp, UserPlus, ChevronDown, ChevronUp, Search, X, Dumbbell } from "lucide-react";
 import { Link } from "wouter";
 import type { AdminUser } from "@workspace/api-client-react";
 
@@ -63,7 +63,13 @@ function UserRow({
               <span className="text-[9px] font-black text-primary uppercase tracking-widest">ADMIN</span>
             )}
           </div>
-          <p className="text-xs text-muted-foreground truncate">{u.displayName}</p>
+          <div className="flex items-center gap-3 mt-0.5">
+            <p className="text-xs text-muted-foreground truncate">{u.displayName}</p>
+            <span className="flex items-center gap-1 text-[11px] font-bold text-muted-foreground">
+              <Dumbbell className="w-3 h-3" />
+              {u.sessionCount} workout{u.sessionCount !== 1 ? "s" : ""}
+            </span>
+          </div>
         </div>
       </div>
 

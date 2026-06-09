@@ -227,7 +227,7 @@ def require_admin(request: Request) -> dict:
     return user
 
 
-def format_admin_user(u: dict) -> dict:
+def format_admin_user(u: dict, session_count: int = 0) -> dict:
     return {
         "id": u["id"],
         "username": u["username"],
@@ -235,6 +235,7 @@ def format_admin_user(u: dict) -> dict:
         "profileImage": u.get("profile_image"),
         "isAdmin": bool(u.get("is_admin", 0)),
         "createdAt": u.get("created_at", ""),
+        "sessionCount": session_count,
     }
 
 
@@ -247,7 +248,16 @@ async def admin_stats(request: Request):
 @app.get("/admin/users")
 async def list_admin_users(request: Request):
     require_admin(request)
-    return [format_admin_user(u) for u in get_all_users()]
+    users = get_all_users()
+    conn = get_db()
+    try:
+        counts_rows = conn.execute(
+            "SELECT user_id, COUNT(*) as cnt FROM workout_sessions WHERE user_id IS NOT NULL AND completed_at IS NOT NULL GROUP BY user_id"
+        ).fetchall()
+        counts = {r["user_id"]: r["cnt"] for r in counts_rows}
+    finally:
+        conn.close()
+    return [format_admin_user(u, counts.get(u["id"], 0)) for u in users]
 
 
 @app.post("/admin/users/{user_id}/make-admin")
