@@ -4,7 +4,7 @@ import hashlib
 import base64
 import json
 import uuid
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from urllib.parse import urlencode, urlparse
 import httpx
 from database import get_db, row_to_dict
@@ -60,7 +60,7 @@ def create_guest_id():
 
 def create_session(user_id: str, data: dict = None) -> str:
     session_id = secrets.token_urlsafe(32)
-    expires_at = (datetime.utcnow() + timedelta(hours=SESSION_TTL_HOURS)).isoformat()
+    expires_at = datetime.now(timezone.utc) + timedelta(hours=SESSION_TTL_HOURS)
     conn = get_db()
     try:
         conn.execute(
@@ -79,7 +79,7 @@ def get_session(session_id: str) -> dict:
     conn = get_db()
     try:
         row = conn.execute(
-            "SELECT * FROM user_sessions WHERE session_id = ? AND expires_at > datetime('now')",
+            "SELECT * FROM user_sessions WHERE session_id = ? AND expires_at > NOW()",
             (session_id,),
         ).fetchone()
         return row_to_dict(row)
@@ -89,7 +89,7 @@ def get_session(session_id: str) -> dict:
 
 def refresh_session(session_id: str):
     """Extend the session expiry on every use (sliding window)."""
-    new_expires = (datetime.utcnow() + timedelta(hours=SESSION_TTL_HOURS)).isoformat()
+    new_expires = datetime.now(timezone.utc) + timedelta(hours=SESSION_TTL_HOURS)
     conn = get_db()
     try:
         conn.execute(
@@ -175,7 +175,7 @@ def update_last_seen(user_id: str):
     conn = get_db()
     try:
         conn.execute(
-            "UPDATE users SET last_seen_at = datetime('now') WHERE id = ?",
+            "UPDATE users SET last_seen_at = NOW() WHERE id = ?",
             (user_id,),
         )
         conn.commit()
@@ -187,27 +187,28 @@ def get_user_stats() -> dict:
     conn = get_db()
     try:
         def count_active(interval_days: int) -> int:
+            cutoff = datetime.now(timezone.utc) - timedelta(days=interval_days)
             row = conn.execute(
                 """SELECT COUNT(DISTINCT user_id) FROM workout_sessions
-                   WHERE user_id IS NOT NULL
-                     AND started_at >= datetime('now', ? || ' days')""",
-                (f"-{interval_days}",),
+                   WHERE user_id IS NOT NULL AND started_at >= ?""",
+                (cutoff,),
             ).fetchone()
             return row[0] if row else 0
 
         def count_new_users(interval_days: int) -> int:
+            cutoff = datetime.now(timezone.utc) - timedelta(days=interval_days)
             row = conn.execute(
-                """SELECT COUNT(*) FROM users
-                   WHERE created_at >= datetime('now', ? || ' days')""",
-                (f"-{interval_days}",),
+                """SELECT COUNT(*) FROM users WHERE created_at >= ?""",
+                (cutoff,),
             ).fetchone()
             return row[0] if row else 0
 
         total = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
 
+        cutoff_15m = datetime.now(timezone.utc) - timedelta(minutes=15)
         online_row = conn.execute(
-            """SELECT COUNT(DISTINCT id) FROM users
-               WHERE last_seen_at >= datetime('now', '-15 minutes')""",
+            "SELECT COUNT(DISTINCT id) FROM users WHERE last_seen_at >= ?",
+            (cutoff_15m,),
         ).fetchone()
         online_now = online_row[0] if online_row else 0
 

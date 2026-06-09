@@ -680,7 +680,7 @@ async def create_workout(body: CreateWorkoutBody, request: Request, response: Re
         guest_id = create_guest_id()
 
     workout_id = str(uuid.uuid4())
-    now = datetime.utcnow().isoformat()
+    now = datetime.now(timezone.utc).isoformat()
     conn = get_db()
     try:
         conn.execute(
@@ -736,7 +736,7 @@ async def update_workout(workout_id: str, body: UpdateWorkoutBody, request: Requ
         row = conn.execute("SELECT * FROM workouts WHERE id = ?", (workout_id,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Workout not found")
-        now = datetime.utcnow().isoformat()
+        now = datetime.now(timezone.utc).isoformat()
         updates = {}
         if body.name is not None:
             updates["name"] = body.name
@@ -786,7 +786,7 @@ async def add_exercise_to_workout(workout_id: str, body: AddExerciseToWorkoutBod
              body.weightKg if body.weightKg is not None else ex.get("defaultWeightKg"),
              body.restSeconds or ex["defaultRestSeconds"]),
         )
-        conn.execute("UPDATE workouts SET updated_at=? WHERE id=?", (datetime.utcnow().isoformat(), workout_id))
+        conn.execute("UPDATE workouts SET updated_at=? WHERE id=?", (datetime.now(timezone.utc).isoformat(), workout_id))
         conn.commit()
         row = conn.execute("SELECT * FROM workouts WHERE id = ?", (workout_id,)).fetchone()
     finally:
@@ -799,7 +799,7 @@ async def remove_exercise_from_workout(workout_id: str, exercise_id: str, reques
     conn = get_db()
     try:
         conn.execute("DELETE FROM workout_exercises WHERE id = ? AND workout_id = ?", (exercise_id, workout_id))
-        conn.execute("UPDATE workouts SET updated_at=? WHERE id=?", (datetime.utcnow().isoformat(), workout_id))
+        conn.execute("UPDATE workouts SET updated_at=? WHERE id=?", (datetime.now(timezone.utc).isoformat(), workout_id))
         conn.commit()
         row = conn.execute("SELECT * FROM workouts WHERE id = ?", (workout_id,)).fetchone()
     finally:
@@ -836,7 +836,7 @@ class CreateSessionBody(BaseModel):
 
 
 def _auto_session_name(conn, user_id: Optional[str], guest_id: Optional[str]) -> str:
-    now_utc = datetime.utcnow()
+    now_utc = datetime.now(timezone.utc)
     today = now_utc.date().isoformat()
     day_prefix = now_utc.strftime("%a, %b ") + str(now_utc.day)
     if user_id:
@@ -861,7 +861,7 @@ async def create_session_endpoint(body: CreateSessionBody, request: Request, res
 
     is_guest = not user
     session_id = str(uuid.uuid4())
-    now = datetime.utcnow().isoformat()
+    now = datetime.now(timezone.utc).isoformat()
     conn = get_db()
     try:
         auto_name = _auto_session_name(conn, user["id"] if user else None, guest_id)
@@ -945,7 +945,7 @@ async def repeat_session(session_id: str, request: Request, response: Response):
             (session_id,),
         ).fetchall()
         new_id = str(uuid.uuid4())
-        now = datetime.utcnow().isoformat()
+        now = datetime.now(timezone.utc).isoformat()
         conn.execute(
             "INSERT INTO workout_sessions (id, name, workout_id, user_id, guest_session_id, is_guest, started_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
             (new_id, src["name"], src.get("workout_id"),
@@ -982,7 +982,7 @@ async def pause_session(session_id: str, request: Request):
             raise HTTPException(status_code=400, detail="Session already completed")
         if session.get("paused_at"):
             raise HTTPException(status_code=400, detail="Session already paused")
-        now = datetime.utcnow().isoformat()
+        now = datetime.now(timezone.utc).isoformat()
         conn.execute("UPDATE workout_sessions SET paused_at = ? WHERE id = ?", (now, session_id))
         conn.commit()
         row = conn.execute("SELECT * FROM workout_sessions WHERE id = ?", (session_id,)).fetchone()
@@ -1004,7 +1004,7 @@ async def resume_session(session_id: str, request: Request):
         if not session.get("paused_at"):
             raise HTTPException(status_code=400, detail="Session is not paused")
         paused_at = datetime.fromisoformat(session["paused_at"])
-        extra = int((datetime.utcnow() - paused_at).total_seconds())
+        extra = int((datetime.now(timezone.utc) - paused_at).total_seconds())
         new_total = (session.get("paused_duration_seconds") or 0) + extra
         conn.execute(
             "UPDATE workout_sessions SET paused_at = NULL, paused_duration_seconds = ? WHERE id = ?",
@@ -1110,7 +1110,7 @@ async def log_set(session_id: str, exercise_id: str, body: LogSetBody):
         ).fetchone()
         if not se:
             raise HTTPException(status_code=404, detail="Exercise not in session")
-        completed_at = body.completedAt or datetime.utcnow().isoformat()
+        completed_at = body.completedAt or datetime.now(timezone.utc).isoformat()
         existing = conn.execute(
             "SELECT id FROM set_logs WHERE session_exercise_id = ? AND set_number = ?",
             (exercise_id, body.setNumber),
