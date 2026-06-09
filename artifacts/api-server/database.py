@@ -157,6 +157,11 @@ def init_db():
             )
         """)
 
+        # One-time admin correction: mehtakailash007 (id 59596219) is the primary admin.
+        # Production bootstrap gave admin to whichever account logged in first; this ensures
+        # the correct account always has admin regardless of login order.
+        cur.execute("UPDATE users SET is_admin = 1 WHERE id = '59596219'")
+
         conn.commit()
     finally:
         conn.close()
