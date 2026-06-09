@@ -12,7 +12,7 @@ from database import get_db, row_to_dict
 REPLIT_OIDC_ISSUER = "https://replit.com/oidc"
 SESSION_COOKIE_NAME = "vyayampulse_session"
 GUEST_COOKIE_NAME = "vyayampulse_guest"
-SESSION_TTL_HOURS = 24 * 30  # 30 days
+SESSION_TTL_HOURS = 1  # sliding 1-hour inactivity window
 
 _oidc_config = None
 
@@ -83,6 +83,20 @@ def get_session(session_id: str) -> dict:
             (session_id,),
         ).fetchone()
         return row_to_dict(row)
+    finally:
+        conn.close()
+
+
+def refresh_session(session_id: str):
+    """Extend the session expiry on every use (sliding window)."""
+    new_expires = (datetime.utcnow() + timedelta(hours=SESSION_TTL_HOURS)).isoformat()
+    conn = get_db()
+    try:
+        conn.execute(
+            "UPDATE user_sessions SET expires_at = ? WHERE session_id = ?",
+            (new_expires, session_id),
+        )
+        conn.commit()
     finally:
         conn.close()
 

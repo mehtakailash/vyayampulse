@@ -35,7 +35,7 @@ CATEGORY_TO_MUSCLES = {
 }
 from auth import (
     SESSION_COOKIE_NAME, GUEST_COOKIE_NAME,
-    create_session, get_session, delete_session,
+    create_session, get_session, refresh_session, delete_session,
     get_user_by_id, create_guest_id, make_pkce,
     build_auth_url, exchange_code_for_user,
     set_admin_status, get_all_users, has_any_admin,
@@ -68,6 +68,7 @@ def get_current_user(request: Request):
     session = get_session(session_id)
     if not session:
         return None
+    refresh_session(session_id)  # sliding window — reset expiry on every use
     user = get_user_by_id(session["user_id"])
     if user:
         update_last_seen(user["id"])
