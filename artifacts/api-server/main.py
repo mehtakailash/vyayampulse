@@ -260,6 +260,37 @@ async def list_admin_users(request: Request):
     return [format_admin_user(u, counts.get(u["id"], 0)) for u in users]
 
 
+@app.get("/admin/guest-users")
+async def list_admin_guest_users(request: Request):
+    require_admin(request)
+    conn = get_db()
+    try:
+        rows = conn.execute(
+            """
+            SELECT
+                guest_session_id,
+                COUNT(*) FILTER (WHERE completed_at IS NOT NULL) AS session_count,
+                MIN(started_at) AS first_seen,
+                MAX(started_at) AS last_seen
+            FROM workout_sessions
+            WHERE guest_session_id IS NOT NULL
+            GROUP BY guest_session_id
+            ORDER BY last_seen DESC
+            """
+        ).fetchall()
+        return [
+            {
+                "guestId": r["guest_session_id"],
+                "sessionCount": r["session_count"],
+                "firstSeen": r["first_seen"],
+                "lastSeen": r["last_seen"],
+            }
+            for r in rows
+        ]
+    finally:
+        conn.close()
+
+
 @app.post("/admin/users/{user_id}/make-admin")
 async def make_user_admin(request: Request, user_id: str):
     require_admin(request)

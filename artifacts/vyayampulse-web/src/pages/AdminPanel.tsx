@@ -1,11 +1,11 @@
 import { useState, useMemo } from "react";
 import {
   useGetCurrentAuthUser, useListAdminUsers, useMakeUserAdmin,
-  useRevokeUserAdmin, useGetAdminStats,
+  useRevokeUserAdmin, useGetAdminStats, useListAdminGuestUsers,
 } from "@workspace/api-client-react";
-import { ShieldCheck, Loader2, Users, TrendingUp, UserPlus, ChevronDown, ChevronUp, Search, X, Dumbbell } from "lucide-react";
+import { ShieldCheck, Loader2, Users, TrendingUp, UserPlus, ChevronDown, ChevronUp, Search, X, Dumbbell, Ghost } from "lucide-react";
 import { Link } from "wouter";
-import type { AdminUser } from "@workspace/api-client-react";
+import type { AdminUser, GuestUser } from "@workspace/api-client-react";
 
 const PAGE_SIZE = 20;
 
@@ -97,6 +97,37 @@ function UserRow({
   );
 }
 
+function GuestUserRow({ g }: { g: GuestUser }) {
+  const shortId = g.guestId.replace("guest_", "").slice(0, 10);
+  const lastSeen = new Date(g.lastSeen + (g.lastSeen.endsWith("Z") ? "" : "Z"));
+  const daysAgo = Math.floor((Date.now() - lastSeen.getTime()) / 86_400_000);
+  const lastSeenLabel = daysAgo === 0 ? "Today" : daysAgo === 1 ? "Yesterday" : `${daysAgo}d ago`;
+  return (
+    <div className="flex items-center justify-between px-5 py-3.5 gap-4 hover:bg-muted/30 transition-colors">
+      <div className="flex items-center gap-3 min-w-0">
+        <div className="w-7 h-7 rounded-full bg-muted border border-border flex items-center justify-center shrink-0">
+          <Ghost className="w-3.5 h-3.5 text-muted-foreground" />
+        </div>
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <span className="font-bold text-sm font-mono text-muted-foreground">…{shortId}</span>
+            <span className="text-[9px] font-black text-muted-foreground uppercase tracking-widest border border-border rounded px-1.5 py-0.5 leading-none">
+              Guest
+            </span>
+          </div>
+          <div className="flex items-center gap-3 mt-0.5">
+            <span className="text-xs text-muted-foreground">Last seen {lastSeenLabel}</span>
+            <span className="flex items-center gap-1 text-[11px] font-bold text-muted-foreground">
+              <Dumbbell className="w-3 h-3" />
+              {g.sessionCount} workout{g.sessionCount !== 1 ? "s" : ""}
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function CollapsibleSection({
   title, icon: Icon, count, defaultOpen = false, children,
 }: {
@@ -125,6 +156,7 @@ function CollapsibleSection({
 export default function AdminPanel() {
   const { data: auth } = useGetCurrentAuthUser();
   const { data: users, isLoading: usersLoading } = useListAdminUsers();
+  const { data: guestUsers, isLoading: guestsLoading } = useListAdminGuestUsers();
   const { data: stats } = useGetAdminStats();
   const makeAdmin = useMakeUserAdmin();
   const revokeAdmin = useRevokeUserAdmin();
@@ -313,6 +345,30 @@ export default function AdminPanel() {
         <p className="text-xs text-muted-foreground">
           Admins can promote or revoke other users. You cannot revoke your own admin status.
         </p>
+      </section>
+
+      {/* ── Guest Users ───────────────────────────── */}
+      <section className="space-y-3">
+        <h2 className="text-xs font-black uppercase tracking-widest text-muted-foreground flex items-center gap-2">
+          <Ghost className="w-3.5 h-3.5" /> Guest Users
+          {guestsLoading && <Loader2 className="w-3 h-3 animate-spin" />}
+        </h2>
+        <p className="text-xs text-muted-foreground -mt-1">Visitors who used the app without signing in</p>
+
+        {!guestsLoading && (
+          <CollapsibleSection
+            title="Guest Visitors"
+            icon={Ghost}
+            count={guestUsers?.length ?? 0}
+            defaultOpen={true}
+          >
+            {!guestUsers || guestUsers.length === 0 ? (
+              <p className="px-5 py-4 text-xs text-muted-foreground">No guest sessions yet.</p>
+            ) : (
+              guestUsers.map((g) => <GuestUserRow key={g.guestId} g={g} />)
+            )}
+          </CollapsibleSection>
+        )}
       </section>
 
       {/* ── Online Now ────────────────────────────── */}

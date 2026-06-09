@@ -35,6 +35,7 @@ import type {
   ErrorResponse,
   Exercise,
   ExerciseCategory,
+  GuestUser,
   HealthStatus,
   ListExercisesParams,
   ListSessionsParams,
@@ -2552,6 +2553,83 @@ export function useListAdminUsers<TData = Awaited<ReturnType<typeof listAdminUse
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getListAdminUsersQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getListAdminGuestUsersUrl = () => {
+
+
+
+
+  return `/api/admin/guest-users`
+}
+
+/**
+ * @summary List all guest (non-logged-in) users (admin only)
+ */
+export const listAdminGuestUsers = async ( options?: RequestInit): Promise<GuestUser[]> => {
+
+  return customFetch<GuestUser[]>(getListAdminGuestUsersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAdminGuestUsersQueryKey = () => {
+    return [
+    `/api/admin/guest-users`
+    ] as const;
+    }
+
+
+export const getListAdminGuestUsersQueryOptions = <TData = Awaited<ReturnType<typeof listAdminGuestUsers>>, TError = ErrorType<void>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAdminGuestUsers>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAdminGuestUsersQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAdminGuestUsers>>> = ({ signal }) => listAdminGuestUsers({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAdminGuestUsers>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListAdminGuestUsersQueryResult = NonNullable<Awaited<ReturnType<typeof listAdminGuestUsers>>>
+export type ListAdminGuestUsersQueryError = ErrorType<void>
+
+
+/**
+ * @summary List all guest (non-logged-in) users (admin only)
+ */
+
+export function useListAdminGuestUsers<TData = Awaited<ReturnType<typeof listAdminGuestUsers>>, TError = ErrorType<void>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAdminGuestUsers>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListAdminGuestUsersQueryOptions(options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

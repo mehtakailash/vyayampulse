@@ -749,6 +749,23 @@ paths:
         '403':
           description: Forbidden
 
+  /admin/guest-users:
+    get:
+      operationId: listAdminGuestUsers
+      tags: [admin]
+      summary: List all guest (non-logged-in) users (admin only)
+      responses:
+        '200':
+          description: List of all guest users
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/GuestUser'
+        '403':
+          description: Forbidden
+
   /admin/users/{userId}/make-admin:
     post:
       operationId: makeUserAdmin
@@ -932,6 +949,23 @@ components:
         - isAdmin
         - createdAt
         - sessionCount
+
+    GuestUser:
+      type: object
+      properties:
+        guestId:
+          type: string
+        sessionCount:
+          type: integer
+        firstSeen:
+          type: string
+        lastSeen:
+          type: string
+      required:
+        - guestId
+        - sessionCount
+        - firstSeen
+        - lastSeen
 
     ExerciseCategory:
       type: object

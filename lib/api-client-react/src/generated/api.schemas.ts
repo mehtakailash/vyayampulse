@@ -58,6 +58,13 @@ export interface AdminUser {
   sessionCount: number;
 }
 
+export interface GuestUser {
+  guestId: string;
+  sessionCount: number;
+  firstSeen: string;
+  lastSeen: string;
+}
+
 export interface ExerciseCategory {
   id: string;
   name: string;

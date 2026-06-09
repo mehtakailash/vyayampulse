@@ -1095,6 +1095,18 @@ export const ListAdminUsersResponse = zod.array(ListAdminUsersResponseItem)
 
 
 /**
+ * @summary List all guest (non-logged-in) users (admin only)
+ */
+export const ListAdminGuestUsersResponseItem = zod.object({
+  "guestId": zod.string(),
+  "sessionCount": zod.number(),
+  "firstSeen": zod.string(),
+  "lastSeen": zod.string()
+})
+export const ListAdminGuestUsersResponse = zod.array(ListAdminGuestUsersResponseItem)
+
+
+/**
  * @summary Promote a user to admin (admin only)
  */
 export const MakeUserAdminParams = zod.object({
