@@ -5,6 +5,7 @@ import {
 } from "react-native";
 import ExerciseAnimation from "@/components/ExerciseAnimation";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
@@ -81,6 +82,7 @@ export default function SessionDetailScreen() {
   const [exerciseSearch, setExerciseSearch] = useState("");
   const [expandedPast, setExpandedPast] = useState<string | null>(null);
   const [setInputs, setSetInputs] = useState<Record<string, { weight: string; reps: string }>>({});
+  const storageKey = id ? `session_inputs_${id}` : null;
 
   const [newEx, setNewEx] = useState({
     name: "", category: "chest", equipment: "",
@@ -88,6 +90,21 @@ export default function SessionDetailScreen() {
     difficulty: "beginner" as "beginner" | "intermediate" | "advanced",
     isCompound: false,
   });
+
+  // Load unsaved inputs from AsyncStorage on mount
+  useEffect(() => {
+    if (!storageKey) return;
+    AsyncStorage.getItem(storageKey).then(raw => {
+      if (!raw) return;
+      try { setSetInputs(JSON.parse(raw)); } catch {}
+    });
+  }, [storageKey]);
+
+  // Persist unsaved inputs to AsyncStorage whenever they change
+  useEffect(() => {
+    if (!storageKey || Object.keys(setInputs).length === 0) return;
+    AsyncStorage.setItem(storageKey, JSON.stringify(setInputs));
+  }, [storageKey, setInputs]);
 
   useEffect(() => {
     if (!session) return;
@@ -140,6 +157,7 @@ export default function SessionDetailScreen() {
         text: "Finish", style: "default", onPress: () => {
           updateSession.mutate({ id: id!, data: { completedAt: new Date().toISOString() } }, {
             onSuccess: () => {
+              if (storageKey) AsyncStorage.removeItem(storageKey);
               Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
               queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey(id!) });
               queryClient.invalidateQueries({ queryKey: getListSessionsQueryKey() });

@@ -5,7 +5,7 @@ import { useParams, Link, useLocation } from "wouter";
 import { ArrowLeft, Check, Plus, Trash2, Timer, Sparkles, Minus, Loader2, X, ChevronDown, ChevronUp, History, Dumbbell, CopyPlus, PenLine, ToggleLeft, ToggleRight, Info, RotateCcw } from "lucide-react";
 import { ExerciseAnimation } from "@/components/ExerciseAnimation";
 import { format } from "date-fns";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -44,6 +44,13 @@ export default function SessionDetail() {
   const getAiRest = useGetAiRestSuggestion();
   const deleteSessionMutation = useDeleteSession();
   const repeatSession = useRepeatSession();
+
+  const storageKey = id ? `session_inputs_${id}` : null;
+  const [savedInputCache, setSavedInputCache] = useState<Record<string, string>>(() => {
+    if (!id) return {};
+    try { return JSON.parse(localStorage.getItem(`session_inputs_${id}`) ?? "{}"); } catch { return {}; }
+  });
+  const inputCacheRef = useRef<Record<string, string>>(savedInputCache);
 
   const [restRemaining, setRestRemaining] = useState<number>(0);
   const [timerMinimized, setTimerMinimized] = useState(false);
@@ -86,6 +93,19 @@ export default function SessionDetail() {
     setNewEx({ name: "", category: "chest", equipment: "", defaultSets: "3", defaultReps: "10", defaultRestSeconds: "60", difficulty: "beginner", isCompound: false });
   };
 
+  // Persist unsaved input values to localStorage so they survive crashes/refreshes
+  useEffect(() => {
+    if (!storageKey) return;
+    const save = () => {
+      if (Object.keys(inputCacheRef.current).length > 0) {
+        localStorage.setItem(storageKey, JSON.stringify(inputCacheRef.current));
+      }
+    };
+    window.addEventListener("beforeunload", save);
+    const interval = setInterval(save, 10_000);
+    return () => { window.removeEventListener("beforeunload", save); clearInterval(interval); };
+  }, [storageKey]);
+
   useEffect(() => {
     if (!session) return;
     const toUtc = (s: string) => new Date(s.endsWith("Z") || s.includes("+") ? s : s + "Z").getTime();
@@ -125,6 +145,7 @@ export default function SessionDetail() {
   const handleFinishWorkout = () => {
     updateSession.mutate({ id: id!, data: { completedAt: new Date().toISOString() } }, {
       onSuccess: () => {
+        if (storageKey) localStorage.removeItem(storageKey);
         queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey(id!) });
         setLocation("/history");
       }
@@ -562,22 +583,30 @@ export default function SessionDetail() {
                               type="number"
                               min={0}
                               step={0.5}
-                              defaultValue={isRunning ? (existingSet?.weightKg ?? se.plannedWeightKg ?? 0) : fromKg(existingSet?.weightKg ?? se.plannedWeightKg ?? 0)}
+                              defaultValue={existingSet
+                                ? (isRunning ? (existingSet.weightKg ?? 0) : fromKg(existingSet.weightKg ?? 0))
+                                : (inputCacheRef.current[`weight-${se.exerciseId}-${setNumber}`]
+                                  ?? (isRunning ? (se.plannedWeightKg ?? 0) : fromKg(se.plannedWeightKg ?? 0)))}
                               className="h-9 text-center font-bold bg-background border-border text-sm"
                               disabled={isLogged}
                               id={`weight-${se.exerciseId}-${setNumber}`}
                               data-testid={`input-weight-${se.exerciseId}-${setNumber}`}
+                              onChange={e => { inputCacheRef.current[`weight-${se.exerciseId}-${setNumber}`] = e.target.value; }}
                             />
                           </div>
                           <div>
                             <Input
                               type="number"
                               min={0}
-                              defaultValue={existingSet?.reps ?? se.plannedReps ?? 0}
+                              defaultValue={existingSet
+                                ? existingSet.reps
+                                : (inputCacheRef.current[`reps-${se.exerciseId}-${setNumber}`]
+                                  ?? (se.plannedReps ?? 0))}
                               className="h-9 text-center font-bold bg-background border-border text-sm"
                               disabled={isLogged}
                               id={`reps-${se.exerciseId}-${setNumber}`}
                               data-testid={`input-reps-${se.exerciseId}-${setNumber}`}
+                              onChange={e => { inputCacheRef.current[`reps-${se.exerciseId}-${setNumber}`] = e.target.value; }}
                             />
                           </div>
                           <div>
