@@ -3,7 +3,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Link, useLocation } from "wouter";
-import { Activity, Flame, Plus, RotateCcw } from "lucide-react";
+import { Activity, Flame, Play, Plus, RotateCcw } from "lucide-react";
 import { format } from "date-fns";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -29,8 +29,9 @@ export default function Dashboard() {
   }
 
   const isGuest = !auth?.user;
-  const recentSessions = sessions?.slice(0, 5) ?? [];
+  const activeSessions = sessions?.filter(s => !s.completedAt) ?? [];
   const completedSessions = sessions?.filter(s => s.completedAt) ?? [];
+  const recentSessions = completedSessions.slice(0, 5);
 
   const handleRepeat = (id: string) => {
     repeatSession.mutate({ id }, {
@@ -69,6 +70,50 @@ export default function Dashboard() {
           </div>
         </Card>
       </div>
+
+      {/* In-progress workouts */}
+      {activeSessions.length > 0 && (
+        <div className="space-y-3">
+          <h2 className="text-xs font-black uppercase tracking-widest text-amber-400 flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse inline-block" />
+            In Progress
+          </h2>
+          {activeSessions.map(s => {
+            const cats = sessionCategories(s.exercises ?? []);
+            const name = (s.name && s.name !== "Empty Session")
+              ? s.name
+              : format(new Date(s.startedAt), "EEE, MMM d");
+            return (
+              <Card
+                key={s.id}
+                className="p-4 bg-amber-500/5 border-amber-500/30 hover:border-amber-500/60 transition-colors cursor-pointer"
+                onClick={() => setLocation(`/session/${s.id}`)}
+              >
+                <div className="flex justify-between items-center gap-4">
+                  <div className="min-w-0 space-y-1.5">
+                    <h3 className="font-black text-base uppercase tracking-tight">{name}</h3>
+                    {cats.length > 0 ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        {cats.slice(0, 3).map(cat => (
+                          <Badge key={cat} variant="secondary" className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5">
+                            {cat}
+                          </Badge>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-muted-foreground font-medium">No exercises yet</p>
+                    )}
+                  </div>
+                  <div className="shrink-0 flex items-center gap-1.5 bg-amber-500 text-black text-[11px] font-black uppercase tracking-widest rounded-lg px-3 py-2 hover:bg-amber-400 transition-colors">
+                    <Play className="w-3 h-3 fill-current" />
+                    Resume
+                  </div>
+                </div>
+              </Card>
+            );
+          })}
+        </div>
+      )}
 
       <div className="space-y-4">
         <h2 className="text-lg font-bold uppercase tracking-wider text-muted-foreground">Quick Action</h2>
@@ -114,23 +159,17 @@ export default function Dashboard() {
                     )}
                   </div>
                   <div className="text-right shrink-0 flex flex-col items-end gap-2">
-                    {s.completedAt ? (
-                      <>
-                        <div className="text-xs font-bold text-primary uppercase tracking-wider">Done</div>
-                        {s.totalDurationMinutes && (
-                          <div className="text-sm font-black">{s.totalDurationMinutes}<span className="text-xs text-muted-foreground font-medium ml-0.5">min</span></div>
-                        )}
-                        <button
-                          className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-widest text-primary hover:text-primary/70 transition-colors"
-                          onClick={e => { e.stopPropagation(); handleRepeat(s.id); }}
-                        >
-                          <RotateCcw className="w-3 h-3" />
-                          Repeat
-                        </button>
-                      </>
-                    ) : (
-                      <div className="text-xs font-bold text-yellow-500 uppercase tracking-wider">Active</div>
+                    <div className="text-xs font-bold text-primary uppercase tracking-wider">Done</div>
+                    {s.totalDurationMinutes && (
+                      <div className="text-sm font-black">{s.totalDurationMinutes}<span className="text-xs text-muted-foreground font-medium ml-0.5">min</span></div>
                     )}
+                    <button
+                      className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-widest text-primary hover:text-primary/70 transition-colors"
+                      onClick={e => { e.stopPropagation(); handleRepeat(s.id); }}
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      Repeat
+                    </button>
                   </div>
                 </div>
               </Card>

@@ -15,6 +15,7 @@ import HistoryPage from "./pages/History";
 import Profile from "./pages/Profile";
 import AdminPanel from "./pages/AdminPanel";
 import { useGetCurrentAuthUser } from "@workspace/api-client-react";
+import { ActiveWorkoutBanner } from "@/components/ActiveWorkoutBanner";
 
 const queryClient = new QueryClient();
 
@@ -74,6 +75,7 @@ function Shell({ children }: { children: React.ReactNode }) {
         )}
       </nav>
       <main className="w-full max-w-5xl mx-auto p-4 md:p-8">
+        <ActiveWorkoutBanner />
         {children}
       </main>
     </div>
