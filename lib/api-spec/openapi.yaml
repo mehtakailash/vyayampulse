@@ -883,7 +883,7 @@ components:
 
     AdminStats:
       type: object
-      required: [onlineNow, activeUsers, newUsers, totalUsers]
+      required: [onlineNow, activeUsers, newUsers, totalUsers, totalGuests]
       properties:
         onlineNow:
           type: integer
@@ -892,6 +892,8 @@ components:
         newUsers:
           $ref: "#/components/schemas/UserActivityWindow"
         totalUsers:
+          type: integer
+        totalGuests:
           type: integer
 
     UpdateProfileRequest:

@@ -3,7 +3,7 @@ import {
   useGetCurrentAuthUser, useListAdminUsers, useMakeUserAdmin,
   useRevokeUserAdmin, useGetAdminStats, useListAdminGuestUsers,
 } from "@workspace/api-client-react";
-import { ShieldCheck, Loader2, Users, TrendingUp, UserPlus, ChevronDown, ChevronUp, Search, X, Dumbbell, Ghost } from "lucide-react";
+import { ShieldCheck, Loader2, Users, TrendingUp, UserPlus, ChevronDown, ChevronUp, Search, X, Dumbbell, Ghost, UserCheck } from "lucide-react";
 import { Link } from "wouter";
 import type { AdminUser, GuestUser } from "@workspace/api-client-react";
 
@@ -215,6 +215,41 @@ export default function AdminPanel() {
         <ShieldCheck className="w-8 h-8 text-primary" />
         <h1 className="text-3xl font-black tracking-tight uppercase">Admin Panel</h1>
       </div>
+
+      {/* ── Total User Counts ─────────────────────── */}
+      <section className="space-y-3">
+        <h2 className="text-xs font-black uppercase tracking-widest text-muted-foreground flex items-center gap-2">
+          <UserCheck className="w-3.5 h-3.5" /> All-Time Totals
+        </h2>
+        <div className="grid grid-cols-2 gap-3">
+          <div className="bg-card border border-primary/40 rounded-xl p-5 flex flex-col gap-3">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Registered Users</span>
+              <Users className="w-4 h-4 text-primary" />
+            </div>
+            <div>
+              {stats === undefined
+                ? <div className="h-10 w-16 bg-muted animate-pulse rounded" />
+                : <span className="text-4xl font-black tabular-nums text-primary">{stats.totalUsers.toLocaleString()}</span>
+              }
+              <p className="text-xs text-muted-foreground mt-1">Unique accounts created</p>
+            </div>
+          </div>
+          <div className="bg-card border border-border rounded-xl p-5 flex flex-col gap-3">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Guest Visitors</span>
+              <Ghost className="w-4 h-4 text-muted-foreground" />
+            </div>
+            <div>
+              {stats === undefined
+                ? <div className="h-10 w-16 bg-muted animate-pulse rounded" />
+                : <span className="text-4xl font-black tabular-nums text-foreground">{stats.totalGuests.toLocaleString()}</span>
+              }
+              <p className="text-xs text-muted-foreground mt-1">Unique visitors without an account</p>
+            </div>
+          </div>
+        </div>
+      </section>
 
       {/* ── All Users ─────────────────────────────── */}
       <section className="space-y-3">

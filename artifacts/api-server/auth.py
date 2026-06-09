@@ -205,6 +205,11 @@ def get_user_stats() -> dict:
 
         total = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
 
+        total_guests_row = conn.execute(
+            "SELECT COUNT(DISTINCT guest_session_id) FROM workout_sessions WHERE guest_session_id IS NOT NULL"
+        ).fetchone()
+        total_guests = total_guests_row[0] if total_guests_row else 0
+
         cutoff_15m = datetime.now(timezone.utc) - timedelta(minutes=15)
         online_row = conn.execute(
             "SELECT COUNT(DISTINCT id) FROM users WHERE last_seen_at >= ?",
@@ -227,6 +232,7 @@ def get_user_stats() -> dict:
                 "yearly": count_new_users(365),
             },
             "totalUsers": total,
+            "totalGuests": total_guests,
         }
     finally:
         conn.close()

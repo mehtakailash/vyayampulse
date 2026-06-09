@@ -47,7 +47,8 @@ export const GetAdminStatsResponse = zod.object({
   "monthly": zod.number(),
   "yearly": zod.number()
 }),
-  "totalUsers": zod.number()
+  "totalUsers": zod.number(),
+  "totalGuests": zod.number()
 })
 
 

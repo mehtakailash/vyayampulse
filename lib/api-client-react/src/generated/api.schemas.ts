@@ -41,6 +41,7 @@ export interface AdminStats {
   activeUsers: UserActivityWindow;
   newUsers: UserActivityWindow;
   totalUsers: number;
+  totalGuests: number;
 }
 
 export interface UpdateProfileRequest {
