@@ -610,7 +610,7 @@ async def favorite_exercise(exercise_id: str, request: Request, response: Respon
         try:
             fav_id = str(uuid.uuid4())
             conn.execute(
-                "INSERT OR IGNORE INTO exercise_favorites (id, owner_id, exercise_id) VALUES (?, ?, ?)",
+                "INSERT INTO exercise_favorites (id, owner_id, exercise_id) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
                 (fav_id, owner_id, exercise_id)
             )
             conn.commit()
