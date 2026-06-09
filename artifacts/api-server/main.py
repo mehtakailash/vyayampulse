@@ -257,7 +257,9 @@ async def list_admin_users(request: Request):
         counts = {r["user_id"]: r["cnt"] for r in counts_rows}
     finally:
         conn.close()
-    return [format_admin_user(u, counts.get(u["id"], 0)) for u in users]
+    result = [format_admin_user(u, counts.get(u["id"], 0)) for u in users]
+    print(f"[admin/users] total={len(result)} admins={sum(1 for u in result if u['isAdmin'])} regular={sum(1 for u in result if not u['isAdmin'])}", flush=True)
+    return result
 
 
 @app.get("/admin/guest-users")

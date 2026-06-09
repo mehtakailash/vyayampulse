@@ -167,28 +167,27 @@ export default function AdminPanel() {
   const myId = auth?.user?.id;
 
   // Split & sort all users alphabetically by username
-  const { me, otherAdmins, regularUsers } = useMemo(() => {
-    if (!users) return { me: null, otherAdmins: [], regularUsers: [] };
+  const { me, otherUsers } = useMemo(() => {
+    if (!users) return { me: null, otherUsers: [] };
     const sorted = [...users].sort((a, b) =>
       (a.username ?? "").localeCompare(b.username ?? "", undefined, { sensitivity: "base" })
     );
     return {
       me: sorted.find((u) => u.id === myId) ?? null,
-      otherAdmins: sorted.filter((u) => u.id !== myId && u.isAdmin),
-      regularUsers: sorted.filter((u) => u.id !== myId && !u.isAdmin),
+      otherUsers: sorted.filter((u) => u.id !== myId),
     };
   }, [users, myId]);
 
-  // Search + paginate regular users
+  // Search + paginate all other users
   const filteredRegular = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return regularUsers;
-    return regularUsers.filter(
+    if (!q) return otherUsers;
+    return otherUsers.filter(
       (u) =>
         u.username?.toLowerCase().includes(q) ||
         u.displayName?.toLowerCase().includes(q)
     );
-  }, [regularUsers, search]);
+  }, [otherUsers, search]);
 
   const totalPages = Math.max(1, Math.ceil(filteredRegular.length / PAGE_SIZE));
   const pagedRegular = filteredRegular.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -227,7 +226,7 @@ export default function AdminPanel() {
         {/* Diagnostic: raw API breakdown — helps debug prod issues */}
         {!usersLoading && users && (
           <p className="text-[11px] text-muted-foreground font-mono bg-muted/40 border border-border rounded px-3 py-1.5">
-            API returned <strong>{users.length}</strong> user{users.length !== 1 ? "s" : ""} total
+            <strong>{users.length}</strong> registered user{users.length !== 1 ? "s" : ""} total
             {" · "}<strong>{users.filter(u => u.isAdmin).length}</strong> admin{users.filter(u => u.isAdmin).length !== 1 ? "s" : ""}
             {" · "}<strong>{users.filter(u => !u.isAdmin).length}</strong> regular
           </p>
@@ -244,30 +243,12 @@ export default function AdminPanel() {
             </div>
           )}
 
-          {/* Other Admins — collapsible, open by default */}
-          {!usersLoading && (
-            <CollapsibleSection
-              title="Other Admins"
-              icon={ShieldCheck}
-              count={otherAdmins.length}
-              defaultOpen={true}
-            >
-              {otherAdmins.length === 0 ? (
-                <p className="px-5 py-4 text-xs text-muted-foreground">No other admins.</p>
-              ) : (
-                otherAdmins.map((u) => (
-                  <UserRow key={u.id} u={u} isMe={false} makeAdmin={makeAdmin} revokeAdmin={revokeAdmin} />
-                ))
-              )}
-            </CollapsibleSection>
-          )}
-
-          {/* Regular Users — collapsible, with search + pagination */}
+            {/* All Other Users — collapsible, with search + pagination */}
           {!usersLoading && (
             <CollapsibleSection
               title="Other Users"
               icon={Users}
-              count={regularUsers.length}
+              count={otherUsers.length}
               defaultOpen={true}
             >
               {/* Search bar */}
